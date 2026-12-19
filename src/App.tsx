@@ -1,0 +1,431 @@
+import { useEffect, useMemo, useState } from 'react'
+import { SettingsPanel } from './components/SettingsPanel'
+import {
+  buildMiniChoicesFromQuestion,
+  GENRE_PRESETS,
+} from './services/genrePresets'
+import {
+  draftChapterWithGemini,
+  generateOutlineWithGemini,
+  getGeminiApiKey,
+} from './services/geminiClient'
+import {
+  exportBackupJson,
+  importBackupJson,
+  loadPrefs,
+  loadProjects,
+  resetAllLocalData,
+  savePrefs,
+  saveProjects,
+} from './services/storage'
+import {
+  buildPanelsFromChapter,
+  formatStoryboardMarkdown,
+} from './services/storyboardExporter'
+import type { GenreKey, StoryProject } from './types'
+import './index.css'
+
+export function App() {
+  const [projects, setProjects] = useState<StoryProject[]>(() => loadProjects())
+  const [prefs, setPrefs] = useState(() => loadPrefs())
+  const [activeProjectId, setActiveProjectId] = useState<string>(
+    () => prefs.activeProjectId || projects[0]?.id || '',
+  )
+  const [activeChapterId, setActiveChapterId] = useState<string>(() => {
+    const first = projects[0]?.volumes[0]?.chapters[0]
+    return first?.id || ''
+  })
+  const [settingsOpen, setSettingsOpen] = useState(false)
+  const [promptInput, setPromptInput] = useState('')
+  const [choices, setChoices] = useState<string[]>([])
+  const [storyboardMd, setStoryboardMd] = useState('')
+  const [statusMsg, setStatusMsg] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  const activeProject = useMemo(
+    () => projects.find((p) => p.id === activeProjectId) || projects[0],
+    [projects, activeProjectId],
+  )
+
+  const activeChapter = useMemo(() => {
+    if (!activeProject) return undefined
+    for (const v of activeProject.volumes) {
+      const found = v.chapters.find((c) => c.id === activeChapterId)
+      if (found) return found
+    }
+    return activeProject.volumes[0]?.chapters[0]
+  }, [activeProject, activeChapterId])
+
+  useEffect(() => {
+    saveProjects(projects)
+  }, [projects])
+
+  useEffect(() => {
+    const next = { ...prefs, activeProjectId: activeProject?.id || null }
+    savePrefs(next)
+  }, [prefs, activeProject?.id])
+
+  function updateProject(updater: (p: StoryProject) => StoryProject) {
+    if (!activeProject) return
+    setProjects((prev) =>
+      prev.map((p) =>
+        p.id === activeProject.id
+          ? { ...updater(p), updatedAt: new Date().toISOString() }
+          : p,
+      ),
+    )
+  }
+
+  function handleCreateProject() {
+    const id = `proj-${Date.now()}`
+    const preset = GENRE_PRESETS.kich_ban_drama
+    const created: StoryProject = {
+      id,
+      title: `Tác phẩm ${projects.length + 1}`,
+      genre: 'kich_ban_drama',
+      premise: '',
+      styleAnchor: preset.defaultStyleAnchor,
+      characterAnchor: '',
+      volumes: preset.sampleOutline(`Tác phẩm ${projects.length + 1}`),
+      updatedAt: new Date().toISOString(),
+    }
+    setProjects((prev) => [created, ...prev])
+    setActiveProjectId(id)
+    setActiveChapterId(created.volumes[0]?.chapters[0]?.id || '')
+  }
+
+  function handleAddVolume() {
+    if (!activeProject) return
+    const label = GENRE_PRESETS[activeProject.genre].volumeLabel
+    const volId = `vol-${Date.now()}`
+    const chId = `ch-${Date.now()}`
+    updateProject((p) => ({
+      ...p,
+      volumes: [
+        ...p.volumes,
+        {
+          id: volId,
+          title: `${label} ${p.volumes.length + 1}`,
+          chapters: [{ id: chId, title: 'Mở đầu', content: '' }],
+        },
+      ],
+    }))
+    setActiveChapterId(chId)
+  }
+
+  function handleAddChapter(volumeId: string) {
+    if (!activeProject) return
+    const label = GENRE_PRESETS[activeProject.genre].chapterLabel
+    const chId = `ch-${Date.now()}`
+    updateProject((p) => ({
+      ...p,
+      volumes: p.volumes.map((v) =>
+        v.id === volumeId
+          ? {
+              ...v,
+              chapters: [
+                ...v.chapters,
+                { id: chId, title: `${label} ${v.chapters.length + 1}`, content: '' },
+              ],
+            }
+          : v,
+      ),
+    }))
+    setActiveChapterId(chId)
+  }
+
+  function handleChapterContentChange(content: string) {
+    if (!activeProject || !activeChapter) return
+    updateProject((p) => ({
+      ...p,
+      volumes: p.volumes.map((v) => ({
+        ...v,
+        chapters: v.chapters.map((c) =>
+          c.id === activeChapter.id ? { ...c, content } : c,
+        ),
+      })),
+    }))
+  }
+
+  async function handleAutoOutline() {
+    if (!activeProject) return
+    const preset = GENRE_PRESETS[activeProject.genre]
+    if (activeProject.volumes.length > 0) {
+      const ok = window.confirm('Tạo khung mới sẽ thay thế cấu trúc hiện tại. Tiếp tục?')
+      if (!ok) return
+    }
+    const key = getGeminiApiKey()
+    setBusy(true)
+    if (key) {
+      const res = await generateOutlineWithGemini({
+        apiKey: key,
+        project: activeProject,
+        preset,
+      })
+      setBusy(false)
+      if (res.ok) {
+        updateProject((p) => ({ ...p, volumes: res.volumes }))
+        setActiveChapterId(res.volumes[0]?.chapters[0]?.id || '')
+        setStatusMsg('Đã sinh khung bằng Gemini BYOK.')
+        return
+      }
+      setStatusMsg(`Fallback AI mini: ${res.error}`)
+    } else {
+      setBusy(false)
+      setStatusMsg('Đang dùng AI mini (chưa có Gemini API key).')
+    }
+    const fallback = preset.sampleOutline(activeProject.title)
+    updateProject((p) => ({ ...p, volumes: fallback }))
+    setActiveChapterId(fallback[0]?.chapters[0]?.id || '')
+  }
+
+  async function handleSendPrompt() {
+    if (!activeProject || !activeChapter || !promptInput.trim()) return
+    const q = promptInput.trim()
+    setPromptInput('')
+    setChoices(buildMiniChoicesFromQuestion(q))
+
+    const key = getGeminiApiKey()
+    if (!key) {
+      setStatusMsg('AI mini đã gợi ý lựa chọn. Gắn key Gemini để tự viết tiếp.')
+      return
+    }
+    setBusy(true)
+    const res = await draftChapterWithGemini({
+      apiKey: key,
+      project: activeProject,
+      chapterTitle: activeChapter.title,
+      instruction: q,
+    })
+    setBusy(false)
+    if (!res.ok) {
+      setStatusMsg(`Gemini lỗi: ${res.error}`)
+      return
+    }
+    const nextText = activeChapter.content
+      ? `${activeChapter.content}\n\n${res.text}`
+      : res.text
+    handleChapterContentChange(nextText)
+    setStatusMsg('Đã chèn bản nháp từ Gemini.')
+  }
+
+  function handleExportStoryboard() {
+    if (!activeProject || !activeChapter) return
+    const panels = buildPanelsFromChapter(
+      activeProject,
+      activeChapter.title,
+      activeChapter.content,
+    )
+    const md = formatStoryboardMarkdown(activeProject, activeChapter.title, panels)
+    setStoryboardMd(md)
+    const blob = new Blob([md], { type: 'text/markdown;charset=utf-8' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `${activeProject.title.toLowerCase().replace(/\s+/g, '-')}-storyboard.md`
+    a.click()
+    URL.revokeObjectURL(url)
+    setStatusMsg('Đã xuất Storyboard (.md).')
+  }
+
+  function handleExportBackup() {
+    const json = exportBackupJson(projects, prefs)
+    const blob = new Blob([json], { type: 'application/json;charset=utf-8' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    const date = new Date().toISOString().slice(0, 10)
+    a.href = url
+    a.download = `byokait-backup-${date}.json`
+    a.click()
+    URL.revokeObjectURL(url)
+  }
+
+  function handleImportBackup(rawJson: string) {
+    const res = importBackupJson(rawJson)
+    if (!res.ok) return res
+    setProjects(res.payload.projects)
+    setPrefs(res.payload.preferences)
+    const first = res.payload.projects[0]
+    setActiveProjectId(first.id)
+    setActiveChapterId(first.volumes[0]?.chapters[0]?.id || '')
+    return { ok: true }
+  }
+
+  function handleResetAll() {
+    const seed = resetAllLocalData()
+    setProjects(seed)
+    setActiveProjectId(seed[0].id)
+    setActiveChapterId(seed[0].volumes[0]?.chapters[0]?.id || '')
+  }
+
+  const wordCount = (activeChapter?.content || '').trim()
+    ? (activeChapter?.content || '').trim().split(/\s+/).length
+    : 0
+
+  return (
+    <div className="studio-shell">
+      <header className="studio-header">
+        <div className="brand">
+          <strong>BYOKAIT</strong>
+          {activeProject && (
+            <select
+              value={activeProject.id}
+              onChange={(e) => {
+                setActiveProjectId(e.target.value)
+                const nextProj = projects.find((p) => p.id === e.target.value)
+                setActiveChapterId(nextProj?.volumes[0]?.chapters[0]?.id || '')
+              }}
+            >
+              {projects.map((p) => (
+                <option key={p.id} value={p.id}>{p.title}</option>
+              ))}
+            </select>
+          )}
+          <button type="button" onClick={handleCreateProject}>+ Tác phẩm</button>
+        </div>
+        <div className="header-actions">
+          <span className="status-pill">{busy ? 'Đang xử lý...' : statusMsg || 'Local-first'}</span>
+          <button type="button" onClick={handleExportStoryboard}>Xuất Storyboard (.md)</button>
+          <button type="button" onClick={() => setSettingsOpen(true)}>Cài đặt</button>
+        </div>
+      </header>
+
+      {activeProject && (
+        <main className="three-col">
+          <aside className="col-tree">
+            <div className="col-head">
+              <strong>Cấu trúc</strong>
+              <button type="button" onClick={handleAutoOutline}>⚡ Khung</button>
+            </div>
+            <select
+              value={activeProject.genre}
+              onChange={(e) =>
+                updateProject((p) => ({ ...p, genre: e.target.value as GenreKey }))
+              }
+            >
+              {Object.values(GENRE_PRESETS).map((g) => (
+                <option key={g.key} value={g.key}>{g.label}</option>
+              ))}
+            </select>
+            <button type="button" className="full-btn" onClick={handleAddVolume}>
+              + Thêm {GENRE_PRESETS[activeProject.genre].volumeLabel}
+            </button>
+            <div className="tree-list">
+              {activeProject.volumes.map((vol) => (
+                <div key={vol.id} className="vol-block">
+                  <div className="vol-row">
+                    <span>{vol.title}</span>
+                    <button type="button" onClick={() => handleAddChapter(vol.id)}>+</button>
+                  </div>
+                  {vol.chapters.map((ch) => (
+                    <button
+                      key={ch.id}
+                      type="button"
+                      className={`ch-item ${activeChapter?.id === ch.id ? 'active' : ''}`}
+                      onClick={() => setActiveChapterId(ch.id)}
+                    >
+                      {ch.title}
+                    </button>
+                  ))}
+                </div>
+              ))}
+            </div>
+          </aside>
+
+          <section className="col-editor">
+            <div className="editor-meta">
+              <input
+                className="title-input"
+                value={activeProject.title}
+                onChange={(e) => updateProject((p) => ({ ...p, title: e.target.value }))}
+                placeholder="Tên tác phẩm"
+              />
+              <span className="muted">{wordCount} từ</span>
+            </div>
+            <textarea
+              className="editor-area"
+              value={activeChapter?.content || ''}
+              onChange={(e) => handleChapterContentChange(e.target.value)}
+              placeholder="Viết truyện chữ hoặc kịch bản cảnh tại đây..."
+            />
+            {storyboardMd && (
+              <details className="storyboard-preview" open>
+                <summary>Xem nhanh Storyboard Markdown vừa xuất</summary>
+                <pre>{storyboardMd}</pre>
+              </details>
+            )}
+          </section>
+
+          <aside className="col-ai">
+            <div className="col-head">
+              <strong>AI & Anchor</strong>
+            </div>
+            <label className="field-label">
+              Style Anchor (vẽ tranh)
+              <input
+                value={activeProject.styleAnchor}
+                onChange={(e) => updateProject((p) => ({ ...p, styleAnchor: e.target.value }))}
+              />
+            </label>
+            <label className="field-label">
+              Character Anchor (giữ mặt)
+              <input
+                value={activeProject.characterAnchor}
+                onChange={(e) =>
+                  updateProject((p) => ({ ...p, characterAnchor: e.target.value }))
+                }
+              />
+            </label>
+
+            <div className="choices">
+              {choices.map((c, i) => (
+                <button
+                  key={i}
+                  type="button"
+                  className="choice-btn"
+                  onClick={() =>
+                    handleChapterContentChange(
+                      activeChapter?.content ? `${activeChapter.content}\n\n${c}` : c,
+                    )
+                  }
+                >
+                  {c}
+                </button>
+              ))}
+            </div>
+
+            <div className="prompt-box">
+              <textarea
+                rows={3}
+                value={promptInput}
+                onChange={(e) => setPromptInput(e.target.value)}
+                onKeyDown={(e) => {
+                  if (prefs.enterToSend && e.key === 'Enter' && !e.shiftKey) {
+                    e.preventDefault()
+                    void handleSendPrompt()
+                  }
+                }}
+                placeholder="VD: Xuyên không biển vô tận có siêu năng lực gì?"
+              />
+              <button type="button" onClick={() => void handleSendPrompt()} disabled={busy}>
+                Gửi
+              </button>
+            </div>
+          </aside>
+        </main>
+      )}
+
+      <SettingsPanel
+        open={settingsOpen}
+        enterToSend={prefs.enterToSend}
+        onToggleEnterToSend={(val) => setPrefs((prev) => ({ ...prev, enterToSend: val }))}
+        onExportBackup={handleExportBackup}
+        onImportBackup={handleImportBackup}
+        onResetAll={handleResetAll}
+        onClose={() => setSettingsOpen(false)}
+      />
+    </div>
+  )
+}
+
+export default App
