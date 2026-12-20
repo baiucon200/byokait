@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
 import { ChatComposer } from './components/ChatComposer'
 import { SettingsPanel } from './components/SettingsPanel'
-
 import { TopHeader } from './components/TopHeader'
 import { CharacterPanel } from './components/CharacterPanel'
+import { TreeSidebar } from './components/TreeSidebar'
+import { ReviewPlanPanel } from './components/ReviewPlanPanel'
+import { ImportPreviewModal } from './components/ImportPreviewModal'
 import {
   buildMiniChatReply,
   GENRE_PRESETS,
@@ -26,7 +28,7 @@ import {
   buildPanelsFromChapter,
   formatStoryboardMarkdown,
 } from './services/storyboardExporter'
-import type { ChatMessage, ChoiceAuditEntry, GenreKey, StoryProject } from './types'
+import type { ChatMessage, ChoiceAuditEntry, StoryProject } from './types'
 import { parseTextToStructure, type ImportPreview } from './services/fileImporter'
 import './index.css'
 
@@ -519,112 +521,33 @@ export function App() {
 
       {activeProject && (
         <main className="three-col">
-          <aside className="col-tree">
-            <select
-              value={activeProject.genre}
-              onChange={(e) =>
-                updateProject((p) => ({ ...p, genre: e.target.value as GenreKey }))
-              }
-            >
-              {Object.values(GENRE_PRESETS).map((g) => (
-                <option key={g.key} value={g.key}>{g.label}</option>
-              ))}
-            </select>
-            <div className="left-tabs" style={{ display: 'flex', gap: '6px', margin: '8px 0' }}>
-              <button
-                type="button"
-                className={`text-btn ${leftTab === 'structure' ? 'active' : ''}`}
-                onClick={() => setLeftTab('structure')}
-                style={{ flex: 1, padding: '6px', background: leftTab === 'structure' ? 'rgba(255,255,255,0.1)' : 'transparent', borderRadius: '4px' }}
-              >
-                Cấu trúc
-              </button>
-              <button
-                type="button"
-                className={`text-btn ${leftTab === 'notes' ? 'active' : ''}`}
-                onClick={() => setLeftTab('notes')}
-                style={{ flex: 1, padding: '6px', background: leftTab === 'notes' ? 'rgba(255,255,255,0.1)' : 'transparent', borderRadius: '4px' }}
-              >
-                Ghi chú
-              </button>
-            </div>
-
-            {leftTab === 'structure' ? (
-              <>
-                <div style={{ fontSize: '12px', marginBottom: '8px', padding: '6px', background: 'rgba(255,255,255,0.05)', borderRadius: '4px', wordBreak: 'break-word' }}>
-                  <strong>{activeProject.title}</strong> → <strong>{activeVolume?.title || ''}</strong> → <strong>{activeChapter?.title || ''}</strong>
-                </div>
-                <div style={{ display: 'flex', gap: '6px', marginBottom: '8px' }}>
-                  <button type="button" className="full-btn" onClick={handleAddVolume} style={{ flex: 1 }}>
-                    + Thêm {GENRE_PRESETS[activeProject.genre].volumeLabel}
-                  </button>
-                  <button type="button" className="full-btn" onClick={() => void handleAutoOutline()} style={{ flex: 1 }}>
-                    Khung
-                  </button>
-                </div>
-                <div className="tree-list">
-                  {activeProject.volumes.map((vol) => {
-                    const hasActive = vol.chapters.some((c) => c.id === activeChapter?.id)
-                    return (
-                      <div key={vol.id} className={`vol-block ${hasActive ? 'has-active' : ''}`}>
-                        <div className="vol-row">
-                          <span>{vol.title}</span>
-                          <button type="button" onClick={() => handleAddChapter(vol.id)}>+</button>
-                        </div>
-                        {vol.chapters.map((ch) => {
-                          const isStreaming = streamingChapterId === ch.id
-                          return (
-                            <button
-                              key={ch.id}
-                              type="button"
-                              className={`ch-item ${activeChapter?.id === ch.id ? 'active' : ''} ${isStreaming ? 'streaming' : ''}`}
-                              onClick={() => setActiveChapterId(ch.id)}
-                            >
-                              {ch.title} {isStreaming && '⏳'}
-                            </button>
-                          )
-                        })}
-                      </div>
-                    )
-                  })}
-                </div>
-              </>
-            ) : (
-              <div className="notes-panel" style={{ display: 'flex', flexDirection: 'column', gap: '12px', marginTop: '8px' }}>
-                <label className="field-label">
-                  Tiền đề tác phẩm (Premise)
-                  <textarea
-                    rows={4}
-                    value={activeProject.premise}
-                    onChange={(e) => updateProject((p) => ({ ...p, premise: e.target.value }))}
-                    placeholder="Nhập tiền đề, cốt truyện chung..."
-                    style={{ width: '100%', resize: 'vertical', background: 'rgba(0,0,0,0.2)', color: 'inherit', border: '1px solid rgba(255,255,255,0.15)', borderRadius: '4px', padding: '8px' }}
-                  />
-                </label>
-                {activeChapter && (
-                  <label className="field-label">
-                    Ghi chú chương: {activeChapter.title}
-                    <textarea
-                      rows={6}
-                      value={prefs.chapterNotes?.[activeChapter.id] || ''}
-                      onChange={(e) => {
-                        const val = e.target.value
-                        setPrefs((prev) => ({
-                          ...prev,
-                          chapterNotes: {
-                            ...(prev.chapterNotes || {}),
-                            [activeChapter.id]: val,
-                          },
-                        }))
-                      }}
-                      placeholder="Ghi chú riêng cho chương này..."
-                      style={{ width: '100%', resize: 'vertical', background: 'rgba(0,0,0,0.2)', color: 'inherit', border: '1px solid rgba(255,255,255,0.15)', borderRadius: '4px', padding: '8px' }}
-                    />
-                  </label>
-                )}
-              </div>
-            )}
-          </aside>
+          <TreeSidebar
+            project={activeProject}
+            activeVolume={activeVolume}
+            activeChapterId={activeChapter?.id}
+            activeChapterTitle={activeChapter?.title}
+            streamingChapterId={streamingChapterId}
+            leftTab={leftTab}
+            chapterNote={activeChapter ? prefs.chapterNotes?.[activeChapter.id] || '' : ''}
+            busy={busy}
+            onGenreChange={(genre) => updateProject((p) => ({ ...p, genre }))}
+            onSelectTab={setLeftTab}
+            onSelectChapter={setActiveChapterId}
+            onAddVolume={handleAddVolume}
+            onAddChapter={handleAddChapter}
+            onAutoOutline={() => void handleAutoOutline()}
+            onPremiseChange={(premise) => updateProject((p) => ({ ...p, premise }))}
+            onChapterNoteChange={(val) => {
+              if (!activeChapter) return
+              setPrefs((prev) => ({
+                ...prev,
+                chapterNotes: {
+                  ...(prev.chapterNotes || {}),
+                  [activeChapter.id]: val,
+                },
+              }))
+            }}
+          />
 
           <section className="col-editor">
             <div className="center-mode-bar" style={{ display: 'flex', gap: '8px', marginBottom: '8px' }}>
@@ -656,45 +579,17 @@ export function App() {
 
             {(centerMode === 'split' || centerMode === 'write') && (
               <>
-                {flowPhase === 'review' && pendingPlan && (
-                  <div style={{ background: 'rgba(30, 41, 59, 0.95)', border: '1px solid #3b82f6', borderRadius: '8px', padding: '12px', marginBottom: '12px' }}>
-                    <h4 style={{ margin: '0 0 8px 0', color: '#60a5fa' }}>Duyệt kế hoạch cấu trúc tự động</h4>
-                    <label style={{ display: 'block', fontSize: '12px', marginBottom: '6px' }}>
-                      Tên Tập / Hồi:
-                      <input
-                        type="text"
-                        value={pendingPlan.volumeTitle}
-                        onChange={(e) => setPendingPlan({ ...pendingPlan, volumeTitle: e.target.value })}
-                        style={{ width: '100%', marginTop: '2px', background: 'rgba(0,0,0,0.3)', color: '#fff', border: '1px solid #475569', borderRadius: '4px', padding: '6px' }}
-                      />
-                    </label>
-                    <div style={{ fontSize: '12px', marginBottom: '6px' }}>Danh sách Chương / Cảnh:</div>
-                    {pendingPlan.chapterTitles.map((chTitle, idx) => (
-                      <input
-                        key={idx}
-                        type="text"
-                        value={chTitle}
-                        onChange={(e) => {
-                          const updated = [...pendingPlan.chapterTitles]
-                          updated[idx] = e.target.value
-                          setPendingPlan({ ...pendingPlan, chapterTitles: updated })
-                        }}
-                        style={{ width: '100%', marginBottom: '4px', background: 'rgba(0,0,0,0.3)', color: '#fff', border: '1px solid #475569', borderRadius: '4px', padding: '4px 6px', fontSize: '12px' }}
-                      />
-                    ))}
-                    <div style={{ display: 'flex', gap: '8px', marginTop: '10px', justifyContent: 'flex-end' }}>
-                      <button type="button" onClick={() => { setFlowPhase('idle'); setPendingPlan(null); }}>Hủy</button>
-                      <button type="button" className="primary-btn" onClick={() => void handleExecutePlan()}>Chạy thực thi</button>
-                    </div>
-                  </div>
-                )}
-
-                {flowPhase === 'executing' && (
-                  <div style={{ background: 'rgba(15, 23, 42, 0.95)', border: '1px solid #10b981', borderRadius: '8px', padding: '12px', marginBottom: '12px', textAlign: 'center' }}>
-                    <div style={{ color: '#34d399', fontWeight: 600 }}>Đang thực thi cấu trúc và sinh nội dung tự động...</div>
-                    <div className="muted" style={{ fontSize: '12px', marginTop: '4px' }}>Hệ thống đang gọi AI để viết các chương theo kế hoạch.</div>
-                  </div>
-                )}
+                <ReviewPlanPanel
+                  flowPhase={flowPhase}
+                  pendingPlan={pendingPlan}
+                  busy={busy}
+                  onChangePlan={(next) => setPendingPlan(next)}
+                  onExecute={() => void handleExecutePlan()}
+                  onCancel={() => {
+                    setFlowPhase('idle')
+                    setPendingPlan(null)
+                  }}
+                />
 
                 <div className="editor-meta">
                   <input
@@ -775,33 +670,13 @@ export function App() {
           </aside>
         </main>
       )}
+      <ImportPreviewModal
+        preview={importPreview}
+        onConfirm={handleConfirmImportProject}
+        onCancel={() => setImportPreview(null)}
+      />
 
-      {importPreview && (
-        <div className="modal-backdrop">
-          <div className="modal-card">
-            <h3>Xác nhận nhập tác phẩm từ file</h3>
-            <p><strong>Tên file:</strong> {importPreview.fileName}</p>
-            <p><strong>Tên tác phẩm gợi ý:</strong> {importPreview.suggestedTitle}</p>
-            <p><strong>Tổng số:</strong> {importPreview.volumes.length} Tập / {importPreview.totalChapters} Chương</p>
-            {importPreview.warning && (
-              <p className="warning-text" style={{ color: '#e67e22', fontWeight: 500 }}>
-                ⚠️ {importPreview.warning}
-              </p>
-            )}
-            <div className="preview-volumes-summary" style={{ maxHeight: '180px', overflowY: 'auto', margin: '12px 0', padding: '8px', background: 'rgba(255,255,255,0.03)', borderRadius: '6px' }}>
-              {importPreview.volumes.map((vol, vIdx) => (
-                <div key={vIdx} style={{ fontSize: '13px', marginBottom: '6px' }}>
-                  <strong>{vol.title}</strong> ({vol.chapters.length} chương)
-                </div>
-              ))}
-            </div>
-            <div className="modal-actions" style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end', marginTop: '16px' }}>
-              <button type="button" onClick={() => setImportPreview(null)}>Hủy</button>
-              <button type="button" className="primary-btn" onClick={handleConfirmImportProject}>Tạo tác phẩm mới</button>
-            </div>
-          </div>
-        </div>
-      )}
+
 
       <SettingsPanel
         open={settingsOpen}
