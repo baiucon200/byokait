@@ -25,6 +25,7 @@ import {
   formatStoryboardMarkdown,
 } from './services/storyboardExporter'
 import type { ChatMessage, ChoiceAuditEntry, GenreKey, StoryProject } from './types'
+import { parseTextToStructure, type ImportPreview } from './services/fileImporter'
 import './index.css'
 
 export function App() {
@@ -42,6 +43,8 @@ export function App() {
   const [aiMode, setAiMode] = useState<'auto' | 'mini' | 'gemini'>('auto')
   const [choices, setChoices] = useState<string[]>([])
   const [storyboardMd, setStoryboardMd] = useState('')
+  const [importPreview, setImportPreview] = useState<ImportPreview | null>(null)
+  const [isDraggingFile, setIsDraggingFile] = useState(false)
   const [statusMsg, setStatusMsg] = useState('')
   const [busy, setBusy] = useState(false)
 
@@ -193,6 +196,47 @@ export function App() {
     })
     setStatusMsg('Đã nhận bản nháp từ Gemini (bấm "+ Chèn vào chương" nếu ưng ý).')
   }
+  async function handleFileImport(file: File) {
+    const ext = file.name.split('.').pop()?.toLowerCase()
+    if (ext !== 'txt' && ext !== 'md') {
+      setStatusMsg('Chỉ hỗ trợ file .txt hoặc .md.')
+      return
+    }
+    if (file.size > 1_500_000) {
+      setStatusMsg('File vượt ~1.5MB — có thể làm đầy localStorage.')
+    } else {
+      setStatusMsg('')
+    }
+    const text = await file.text()
+    setImportPreview(parseTextToStructure(file.name, text))
+  }
+
+  function handleConfirmImportProject() {
+    if (!importPreview) return
+    const newProjId = 'proj-' + Date.now()
+    const firstVol = importPreview.volumes[0]
+    const firstChId = firstVol?.chapters[0]?.id || ''
+
+    const newProj: StoryProject = {
+      id: newProjId,
+      title: importPreview.suggestedTitle,
+      genre: activeProject?.genre || 'kich_ban_drama',
+      premise: `Nhập tự động từ file ${importPreview.fileName}`,
+      styleAnchor: '',
+      characterAnchor: '',
+      volumes: importPreview.volumes,
+      chatHistory: [],
+      analyticsLog: [],
+      updatedAt: new Date().toISOString(),
+    }
+
+    setProjects((prev) => [newProj, ...prev])
+    setActiveProjectId(newProjId)
+    setActiveChapterId(firstChId)
+    setImportPreview(null)
+    setStatusMsg(`Đã tạo tác phẩm "${newProj.title}" từ file thành công.`)
+  }
+
   function handleCreateProject() {
     const id = `proj-${Date.now()}`
     const preset = GENRE_PRESETS.kich_ban_drama
@@ -398,6 +442,31 @@ export function App() {
             <button type="button" className="full-btn" onClick={handleAddVolume}>
               + Thêm {GENRE_PRESETS[activeProject.genre].volumeLabel}
             </button>
+            <div
+              className={`drop-zone ${isDraggingFile ? 'drag-over' : ''}`}
+              onDragOver={(e) => {
+                e.preventDefault()
+                setIsDraggingFile(true)
+              }}
+              onDragLeave={() => setIsDraggingFile(false)}
+              onDrop={(e) => {
+                e.preventDefault()
+                setIsDraggingFile(false)
+                const f = e.dataTransfer.files?.[0]
+                if (f) void handleFileImport(f)
+              }}
+            >
+              <span>Kéo-thả file .txt/.md tự phân tập/chương</span>
+              <input
+                type="file"
+                accept=".txt,.md"
+                onChange={(e) => {
+                  const f = e.target.files?.[0]
+                  if (f) void handleFileImport(f)
+                  e.target.value = ''
+                }}
+              />
+            </div>
             <div className="tree-list">
               {activeProject.volumes.map((vol) => (
                 <div key={vol.id} className="vol-block">
@@ -540,6 +609,33 @@ export function App() {
             </div>
           </aside>
         </main>
+      )}
+
+      {importPreview && (
+        <div className="modal-backdrop">
+          <div className="modal-card">
+            <h3>Xác nhận nhập tác phẩm từ file</h3>
+            <p><strong>Tên file:</strong> {importPreview.fileName}</p>
+            <p><strong>Tên tác phẩm gợi ý:</strong> {importPreview.suggestedTitle}</p>
+            <p><strong>Tổng số:</strong> {importPreview.volumes.length} Tập / {importPreview.totalChapters} Chương</p>
+            {importPreview.warning && (
+              <p className="warning-text" style={{ color: '#e67e22', fontWeight: 500 }}>
+                ⚠️ {importPreview.warning}
+              </p>
+            )}
+            <div className="preview-volumes-summary" style={{ maxHeight: '180px', overflowY: 'auto', margin: '12px 0', padding: '8px', background: 'rgba(255,255,255,0.03)', borderRadius: '6px' }}>
+              {importPreview.volumes.map((vol, vIdx) => (
+                <div key={vIdx} style={{ fontSize: '13px', marginBottom: '6px' }}>
+                  <strong>{vol.title}</strong> ({vol.chapters.length} chương)
+                </div>
+              ))}
+            </div>
+            <div className="modal-actions" style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end', marginTop: '16px' }}>
+              <button type="button" onClick={() => setImportPreview(null)}>Hủy</button>
+              <button type="button" className="primary-btn" onClick={handleConfirmImportProject}>Tạo tác phẩm mới</button>
+            </div>
+          </div>
+        </div>
       )}
 
       <SettingsPanel

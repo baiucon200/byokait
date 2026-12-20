@@ -57,3 +57,8 @@ hr { border: 0; border-top: 1px solid #252b38; width: 100%; margin: 0; }
 .audit-box { margin-top: 8px; padding-top: 10px; border-top: 1px solid #252b38; display: flex; flex-direction: column; gap: 6px; }
 .audit-item { background: #141821; border: 1px solid #242b3b; border-radius: 6px; padding: 6px 8px; font-size: 12px; }
 .audit-meta { font-size: 11px; color: #8c96ab; margin-bottom: 2px; }
+.drop-zone { border: 1px dashed #39445c; border-radius: 8px; padding: 8px; text-align: center; font-size: 12px; color: #9aa4b8; background: #131722; display: flex; flex-direction: column; gap: 6px; }
+.drop-zone.active { border-color: #6c8cff; background: #192238; color: #dce6ff; }
+.import-warn { font-size: 12px; color: #f6c177; background: #2b2214; border: 1px solid #6b4f1d; border-radius: 6px; padding: 8px; }
+.import-tree { max-height: 220px; overflow: auto; display: flex; flex-direction: column; gap: 6px; font-size: 12px; }
+.import-vol { background: #11151e; border: 1px solid #242b3b; border-radius: 6px; padding: 6px 8px; }
