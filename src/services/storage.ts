@@ -7,11 +7,13 @@ const PREFS_KEY = 'byokait_prefs_v1'
 export interface UserPrefs {
   enterToSend: boolean
   activeProjectId: string | null
+  chapterNotes?: Record<string, string>
 }
 
 const DEFAULT_PREFS: UserPrefs = {
   enterToSend: true,
   activeProjectId: null,
+  chapterNotes: {},
 }
 
 export function createSeedProject(genre: GenreKey = 'kich_ban_drama'): StoryProject {
@@ -25,6 +27,8 @@ export function createSeedProject(genre: GenreKey = 'kich_ban_drama'): StoryProj
     styleAnchor: preset.defaultStyleAnchor,
     characterAnchor: 'Nam chính 22 tuổi, áo khoác gió sẫm màu, sẹo mờ ở cằm.',
     volumes: preset.sampleOutline('Biển Vô Tận'),
+    chatHistory: [],
+    analyticsLog: [],
     updatedAt: new Date().toISOString(),
   }
 }
@@ -43,7 +47,11 @@ export function loadProjects(): StoryProject[] {
       saveProjects(seed)
       return seed
     }
-    return parsed
+    return parsed.map((p: StoryProject) => ({
+      ...p,
+      chatHistory: Array.isArray(p.chatHistory) ? p.chatHistory : [],
+      analyticsLog: Array.isArray(p.analyticsLog) ? p.analyticsLog : [],
+    }))
   } catch {
     return [createSeedProject()]
   }
@@ -57,7 +65,15 @@ export function loadPrefs(): UserPrefs {
   try {
     const raw = localStorage.getItem(PREFS_KEY)
     if (!raw) return DEFAULT_PREFS
-    return { ...DEFAULT_PREFS, ...JSON.parse(raw) }
+    const parsed = JSON.parse(raw) as Partial<UserPrefs>
+    return {
+      ...DEFAULT_PREFS,
+      ...parsed,
+      chapterNotes:
+        parsed.chapterNotes && typeof parsed.chapterNotes === 'object'
+          ? parsed.chapterNotes
+          : {},
+    }
   } catch {
     return DEFAULT_PREFS
   }
@@ -99,6 +115,8 @@ export function importBackupJson(
         styleAnchor: p.styleAnchor || GENRE_PRESETS[genre].defaultStyleAnchor,
         characterAnchor: p.characterAnchor || '',
         volumes: Array.isArray(p.volumes) ? p.volumes : [],
+        chatHistory: Array.isArray(p.chatHistory) ? p.chatHistory : [],
+        analyticsLog: Array.isArray(p.analyticsLog) ? p.analyticsLog : [],
         updatedAt: p.updatedAt || new Date().toISOString(),
       }
     })

@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from 'react'
 import { ChatComposer } from './components/ChatComposer'
 import { SettingsPanel } from './components/SettingsPanel'
 
+import { TopHeader } from './components/TopHeader'
+import { CharacterPanel } from './components/CharacterPanel'
 import {
   buildMiniChatReply,
   GENRE_PRESETS,
@@ -42,11 +44,12 @@ export function App() {
   const [promptInput, setPromptInput] = useState('')
   const [aiMode, setAiMode] = useState<'auto' | 'mini' | 'gemini'>('auto')
   const [choices, setChoices] = useState<string[]>([])
-  const [storyboardMd, setStoryboardMd] = useState('')
-  const [importPreview, setImportPreview] = useState<ImportPreview | null>(null)
-  const [isDraggingFile, setIsDraggingFile] = useState(false)
-  const [statusMsg, setStatusMsg] = useState('')
+  const [leftTab, setLeftTab] = useState<'structure' | 'notes'>('structure')
+  const [centerMode, setCenterMode] = useState<'split' | 'write' | 'chat'>('split')
   const [busy, setBusy] = useState(false)
+  const [statusMsg, setStatusMsg] = useState('')
+  const [importPreview, setImportPreview] = useState<ImportPreview | null>(null)
+  const [storyboardMd, setStoryboardMd] = useState('')
 
   const activeProject = useMemo(
     () => projects.find((p) => p.id === activeProjectId) || projects[0],
@@ -71,28 +74,7 @@ export function App() {
     savePrefs(next)
   }, [prefs, activeProject?.id])
 
-const auditStats = useMemo(() => {
-    const log = activeProject?.analyticsLog || []
-    const counts = { A: 0, B: 0, C: 0, Khac: 0 }
-    for (const entry of log) {
-      const m = entry.selectedOption.trim().match(/^([ABC])[.)\s]/i)
-      if (m) counts[m[1].toUpperCase() as 'A' | 'B' | 'C']++
-      else counts.Khac++
-    }
-    const total = log.length
-    const pct = (n: number) => (total === 0 ? 0 : Math.round((n / total) * 100))
-    return {
-      total,
-      items: [
-        { label: 'A', count: counts.A, pct: pct(counts.A) },
-        { label: 'B', count: counts.B, pct: pct(counts.B) },
-        { label: 'C', count: counts.C, pct: pct(counts.C) },
-        ...(counts.Khac > 0
-          ? [{ label: 'Khác', count: counts.Khac, pct: pct(counts.Khac) }]
-          : []),
-      ],
-    }
-  }, [activeProject?.analyticsLog])
+
   function updateProject(updater: (p: StoryProject) => StoryProject) {
     if (!activeProject) return
     setProjects((prev) =>
@@ -145,10 +127,13 @@ const auditStats = useMemo(() => {
     setStatusMsg('Đã check lựa chọn, chèn vào chương và lưu bản phân tích.')
   }
 
-  async function handleSendPrompt() {
-    if (!activeProject || !activeChapter || !promptInput.trim()) return
-    const q = promptInput.trim()
-    setPromptInput('')
+  async function handleSendPrompt(customPrompt?: string) {
+    const promptToSend = customPrompt !== undefined ? customPrompt : promptInput
+    if (!activeProject || !activeChapter || !promptToSend.trim()) return
+    const q = promptToSend.trim()
+    if (customPrompt === undefined) {
+      setPromptInput('')
+    }
 
     appendChat({
       id: `msg-${Date.now()}-u`,
@@ -438,39 +423,31 @@ const auditStats = useMemo(() => {
 
   return (
     <div className="studio-shell">
-      <header className="studio-header">
-        <div className="brand">
-          <strong>BYOKAIT</strong>
-          {activeProject && (
-            <select
-              value={activeProject.id}
-              onChange={(e) => {
-                setActiveProjectId(e.target.value)
-                const nextProj = projects.find((p) => p.id === e.target.value)
-                setActiveChapterId(nextProj?.volumes[0]?.chapters[0]?.id || '')
-              }}
-            >
-              {projects.map((p) => (
-                <option key={p.id} value={p.id}>{p.title}</option>
-              ))}
-            </select>
-          )}
-          <button type="button" onClick={handleCreateProject}>+ Tác phẩm</button>
-        </div>
-        <div className="header-actions">
-          <span className="status-pill">{busy ? 'Đang xử lý...' : statusMsg || 'Local-first'}</span>
-          <button type="button" onClick={handleExportStoryboard}>Xuất Storyboard (.md)</button>
-          <button type="button" onClick={() => setSettingsOpen(true)}>Cài đặt</button>
-        </div>
-      </header>
+      <TopHeader
+        projects={projects}
+        activeProject={activeProject}
+        busy={busy}
+        statusMsg={statusMsg}
+        onSelectProject={(id) => {
+          setActiveProjectId(id)
+          const nextProj = projects.find((p) => p.id === id)
+          setActiveChapterId(nextProj?.volumes[0]?.chapters[0]?.id || '')
+        }}
+        onCreateProject={handleCreateProject}
+        onImportTextFile={(f) => void handleFileImport(f)}
+        onExportStoryboard={handleExportStoryboard}
+        onOpenSettings={() => setSettingsOpen(true)}
+        onCritiqueScene={() => {
+          if (!activeChapter) return
+          void handleSendPrompt(
+            `Phản biện cảnh "${activeChapter.title}": kiểm tra lỗ hổng logic, tính nhất quán của nhân vật và gợi ý cải thiện nhịp cảnh.`,
+          )
+        }}
+      />
 
       {activeProject && (
         <main className="three-col">
           <aside className="col-tree">
-            <div className="col-head">
-              <strong>Cấu trúc</strong>
-              <button type="button" onClick={handleAutoOutline}>⚡ Khung</button>
-            </div>
             <select
               value={activeProject.genre}
               onChange={(e) =>
@@ -481,92 +458,162 @@ const auditStats = useMemo(() => {
                 <option key={g.key} value={g.key}>{g.label}</option>
               ))}
             </select>
-            <button type="button" className="full-btn" onClick={handleAddVolume}>
-              + Thêm {GENRE_PRESETS[activeProject.genre].volumeLabel}
-            </button>
-            <div
-              className={`drop-zone ${isDraggingFile ? 'drag-over' : ''}`}
-              onDragOver={(e) => {
-                e.preventDefault()
-                setIsDraggingFile(true)
-              }}
-              onDragLeave={() => setIsDraggingFile(false)}
-              onDrop={(e) => {
-                e.preventDefault()
-                setIsDraggingFile(false)
-                const f = e.dataTransfer.files?.[0]
-                if (f) void handleFileImport(f)
-              }}
-            >
-              <span>Kéo-thả file .txt/.md tự phân tập/chương</span>
-              <input
-                type="file"
-                accept=".txt,.md"
-                onChange={(e) => {
-                  const f = e.target.files?.[0]
-                  if (f) void handleFileImport(f)
-                  e.target.value = ''
-                }}
-              />
+            <div className="left-tabs" style={{ display: 'flex', gap: '6px', margin: '8px 0' }}>
+              <button
+                type="button"
+                className={`text-btn ${leftTab === 'structure' ? 'active' : ''}`}
+                onClick={() => setLeftTab('structure')}
+                style={{ flex: 1, padding: '6px', background: leftTab === 'structure' ? 'rgba(255,255,255,0.1)' : 'transparent', borderRadius: '4px' }}
+              >
+                Cấu trúc
+              </button>
+              <button
+                type="button"
+                className={`text-btn ${leftTab === 'notes' ? 'active' : ''}`}
+                onClick={() => setLeftTab('notes')}
+                style={{ flex: 1, padding: '6px', background: leftTab === 'notes' ? 'rgba(255,255,255,0.1)' : 'transparent', borderRadius: '4px' }}
+              >
+                Ghi chú
+              </button>
             </div>
-            <div className="tree-list">
-              {activeProject.volumes.map((vol) => (
-                <div key={vol.id} className="vol-block">
-                  <div className="vol-row">
-                    <span>{vol.title}</span>
-                    <button type="button" onClick={() => handleAddChapter(vol.id)}>+</button>
-                  </div>
-                  {vol.chapters.map((ch) => (
-                    <button
-                      key={ch.id}
-                      type="button"
-                      className={`ch-item ${activeChapter?.id === ch.id ? 'active' : ''}`}
-                      onClick={() => setActiveChapterId(ch.id)}
-                    >
-                      {ch.title}
-                    </button>
+
+            {leftTab === 'structure' ? (
+              <>
+                <div style={{ display: 'flex', gap: '6px', marginBottom: '8px' }}>
+                  <button type="button" className="full-btn" onClick={handleAddVolume} style={{ flex: 1 }}>
+                    + Thêm {GENRE_PRESETS[activeProject.genre].volumeLabel}
+                  </button>
+                  <button type="button" className="full-btn" onClick={() => void handleAutoOutline()} style={{ flex: 1 }}>
+                    Khung
+                  </button>
+                </div>
+                <div className="tree-list">
+                  {activeProject.volumes.map((vol) => (
+                    <div key={vol.id} className="vol-block">
+                      <div className="vol-row">
+                        <span>{vol.title}</span>
+                        <button type="button" onClick={() => handleAddChapter(vol.id)}>+</button>
+                      </div>
+                      {vol.chapters.map((ch) => (
+                        <button
+                          key={ch.id}
+                          type="button"
+                          className={`ch-item ${activeChapter?.id === ch.id ? 'active' : ''}`}
+                          onClick={() => setActiveChapterId(ch.id)}
+                        >
+                          {ch.title}
+                        </button>
+                      ))}
+                    </div>
                   ))}
                 </div>
-              ))}
-            </div>
+              </>
+            ) : (
+              <div className="notes-panel" style={{ display: 'flex', flexDirection: 'column', gap: '12px', marginTop: '8px' }}>
+                <label className="field-label">
+                  Tiền đề tác phẩm (Premise)
+                  <textarea
+                    rows={4}
+                    value={activeProject.premise}
+                    onChange={(e) => updateProject((p) => ({ ...p, premise: e.target.value }))}
+                    placeholder="Nhập tiền đề, cốt truyện chung..."
+                    style={{ width: '100%', resize: 'vertical', background: 'rgba(0,0,0,0.2)', color: 'inherit', border: '1px solid rgba(255,255,255,0.15)', borderRadius: '4px', padding: '8px' }}
+                  />
+                </label>
+                {activeChapter && (
+                  <label className="field-label">
+                    Ghi chú chương: {activeChapter.title}
+                    <textarea
+                      rows={6}
+                      value={prefs.chapterNotes?.[activeChapter.id] || ''}
+                      onChange={(e) => {
+                        const val = e.target.value
+                        setPrefs((prev) => ({
+                          ...prev,
+                          chapterNotes: {
+                            ...(prev.chapterNotes || {}),
+                            [activeChapter.id]: val,
+                          },
+                        }))
+                      }}
+                      placeholder="Ghi chú riêng cho chương này..."
+                      style={{ width: '100%', resize: 'vertical', background: 'rgba(0,0,0,0.2)', color: 'inherit', border: '1px solid rgba(255,255,255,0.15)', borderRadius: '4px', padding: '8px' }}
+                    />
+                  </label>
+                )}
+              </div>
+            )}
           </aside>
 
           <section className="col-editor">
-            <div className="editor-meta">
-              <input
-                className="title-input"
-                value={activeProject.title}
-                onChange={(e) => updateProject((p) => ({ ...p, title: e.target.value }))}
-                placeholder="Tên tác phẩm"
-              />
-              <span className="muted">{wordCount} từ</span>
+            <div className="center-mode-bar" style={{ display: 'flex', gap: '8px', marginBottom: '8px' }}>
+              <button
+                type="button"
+                className={`text-btn ${centerMode === 'split' ? 'active' : ''}`}
+                onClick={() => setCenterMode('split')}
+                style={{ padding: '4px 10px', background: centerMode === 'split' ? 'rgba(255,255,255,0.15)' : 'transparent', borderRadius: '4px' }}
+              >
+                Chia đôi
+              </button>
+              <button
+                type="button"
+                className={`text-btn ${centerMode === 'write' ? 'active' : ''}`}
+                onClick={() => setCenterMode('write')}
+                style={{ padding: '4px 10px', background: centerMode === 'write' ? 'rgba(255,255,255,0.15)' : 'transparent', borderRadius: '4px' }}
+              >
+                Viết
+              </button>
+              <button
+                type="button"
+                className={`text-btn ${centerMode === 'chat' ? 'active' : ''}`}
+                onClick={() => setCenterMode('chat')}
+                style={{ padding: '4px 10px', background: centerMode === 'chat' ? 'rgba(255,255,255,0.15)' : 'transparent', borderRadius: '4px' }}
+              >
+                Chat
+              </button>
             </div>
-            <textarea
-              className="editor-area"
-              value={activeChapter?.content || ''}
-              onChange={(e) => handleChapterContentChange(e.target.value)}
-              placeholder="Viết truyện chữ hoặc kịch bản cảnh tại đây..."
-            />
 
-            <ChatComposer
-              messages={activeProject.chatHistory || []}
-              promptInput={promptInput}
-              aiMode={aiMode}
-              busy={busy}
-              enterToSend={prefs.enterToSend}
-              onPromptChange={setPromptInput}
-              onModeChange={setAiMode}
-              onSend={() => void handleSendPrompt()}
-              onInsertToChapter={(text) =>
-                handleChapterContentChange(
-                  activeChapter?.content
-                    ? `${activeChapter.content}\n\n${text}`
-                    : text,
-                )
-              }
-              onClearHistory={() => updateProject((p) => ({ ...p, chatHistory: [] }))}
-              onSelectOption={handleSelectOption}
-            />
+            {(centerMode === 'split' || centerMode === 'write') && (
+              <>
+                <div className="editor-meta">
+                  <input
+                    className="title-input"
+                    value={activeProject.title}
+                    onChange={(e) => updateProject((p) => ({ ...p, title: e.target.value }))}
+                    placeholder="Tên tác phẩm"
+                  />
+                  <span className="muted">{wordCount} từ</span>
+                </div>
+                <textarea
+                  className="editor-area"
+                  value={activeChapter?.content || ''}
+                  onChange={(e) => handleChapterContentChange(e.target.value)}
+                  placeholder="Viết truyện chữ hoặc kịch bản cảnh tại đây..."
+                />
+              </>
+            )}
+
+            {(centerMode === 'split' || centerMode === 'chat') && (
+              <ChatComposer
+                messages={activeProject.chatHistory || []}
+                promptInput={promptInput}
+                aiMode={aiMode}
+                busy={busy}
+                enterToSend={prefs.enterToSend}
+                onPromptChange={setPromptInput}
+                onModeChange={setAiMode}
+                onSend={() => void handleSendPrompt()}
+                onInsertToChapter={(text) =>
+                  handleChapterContentChange(
+                    activeChapter?.content
+                      ? `${activeChapter.content}\n\n${text}`
+                      : text,
+                  )
+                }
+                onClearHistory={() => updateProject((p) => ({ ...p, chatHistory: [] }))}
+                onSelectOption={handleSelectOption}
+              />
+            )}
 
             {storyboardMd && (
               <details className="storyboard-preview">
@@ -577,25 +624,14 @@ const auditStats = useMemo(() => {
           </section>
 
           <aside className="col-ai">
-            <div className="col-head">
-              <strong>AI & Anchor</strong>
-            </div>
-            <label className="field-label">
-              Style Anchor (vẽ tranh)
-              <input
-                value={activeProject.styleAnchor}
-                onChange={(e) => updateProject((p) => ({ ...p, styleAnchor: e.target.value }))}
-              />
-            </label>
-            <label className="field-label">
-              Character Anchor (giữ mặt)
-              <input
-                value={activeProject.characterAnchor}
-                onChange={(e) =>
-                  updateProject((p) => ({ ...p, characterAnchor: e.target.value }))
-                }
-              />
-            </label>
+            <CharacterPanel
+              styleAnchor={activeProject.styleAnchor}
+              characterAnchor={activeProject.characterAnchor}
+              auditCount={(activeProject.analyticsLog || []).length}
+              onStyleAnchorChange={(val) => updateProject((p) => ({ ...p, styleAnchor: val }))}
+              onCharacterAnchorChange={(val) => updateProject((p) => ({ ...p, characterAnchor: val }))}
+              onOpenPersonalAi={() => setSettingsOpen(true)}
+            />
 
             <div className="choices">
               {choices.map((c, i) => (
@@ -625,26 +661,7 @@ const auditStats = useMemo(() => {
                   Xuất .md
                 </button>
               </div>
-              {auditStats.total > 0 && (
-                <div className="audit-stats">
-                  {auditStats.items.map((item) => (
-                    <div key={item.label} className="audit-stat-row">
-                      <div className="audit-stat-label">
-                        <span>{item.label}</span>
-                        <span>
-                          {item.count} ({item.pct}%)
-                        </span>
-                      </div>
-                      <div className="audit-stat-track">
-                        <div
-                          className="audit-stat-fill"
-                          style={{ width: `${item.pct}%` }}
-                        />
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
+
               {(activeProject.analyticsLog || []).slice(0, 5).map((entry) => (
                 <div key={entry.id} className="audit-item">
                   <div className="audit-meta">{entry.chapterTitle}</div>
