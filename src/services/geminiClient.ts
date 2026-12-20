@@ -1,4 +1,4 @@
-import type { GenrePreset } from './genrePresets'
+import { buildPersonalAiSummary, type GenrePreset } from './genrePresets'
 import type { StoryProject, VolumeNode } from '../types'
 
 const API_KEY_STORAGE = 'byokait_gemini_api_key'
@@ -16,6 +16,12 @@ export function setGeminiApiKey(key: string): void {
     return
   }
   localStorage.setItem(API_KEY_STORAGE, trimmed)
+}
+
+function buildAuthorGuide(project: StoryProject): string {
+  const summary = buildPersonalAiSummary(project.analyticsLog || [])
+  if (!summary || !String(summary).trim()) return ''
+  return `\nGu lựa chọn của tác giả (Trí tuệ cá nhân):\n${summary}`
 }
 
 function extractJsonArray(rawText: string): unknown {
@@ -43,7 +49,10 @@ export async function generateOutlineWithGemini(params: {
     `Dùng nhãn ${preset.volumeLabel} và ${preset.chapterLabel}.`,
     'Chỉ trả về JSON array dạng: [{"title":"...","chapters":[{"title":"...","content":""}]}].',
     'Tối đa 2 quyển/hồi, mỗi quyển 2-3 chương/cảnh.',
-  ].join('\n')
+    buildAuthorGuide(project),
+  ]
+    .filter(Boolean)
+    .join('\n')
 
   try {
     const res = await fetch(`${GEMINI_ENDPOINT}?key=${encodeURIComponent(apiKey)}`, {
@@ -96,7 +105,10 @@ export async function draftChapterWithGemini(params: {
     `Viết tiếp nội dung cho "${chapterTitle}" của tác phẩm "${project.title}" (${project.genre}).`,
     `Nhân vật/phong cách: ${project.characterAnchor} | ${project.styleAnchor}.`,
     `Yêu cầu: ${instruction || 'Viết cảnh có xung đột rõ ràng, cô đọng, tiếng Việt.'}`,
-  ].join('\n')
+    buildAuthorGuide(project),
+  ]
+    .filter(Boolean)
+    .join('\n')
 
   try {
     const res = await fetch(`${GEMINI_ENDPOINT}?key=${encodeURIComponent(apiKey)}`, {
