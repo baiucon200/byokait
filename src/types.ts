@@ -17,6 +17,25 @@ export interface VolumeNode {
   chapters: ChapterNode[]
 }
 
+export interface ChoiceAuditEntry {
+  id: string
+  chapterTitle: string
+  genre: GenreKey
+  prompt: string
+  selectedOption: string
+  selectedAt: string
+}
+
+export interface ChatMessage {
+  id: string
+  role: 'user' | 'assistant'
+  content: string
+  options?: string[]
+  selectedOption?: string
+  mode: 'auto' | 'mini' | 'gemini'
+  createdAt: string
+}
+
 export interface StoryProject {
   id: string
   title: string
@@ -25,6 +44,8 @@ export interface StoryProject {
   styleAnchor: string
   characterAnchor: string
   volumes: VolumeNode[]
+  chatHistory?: ChatMessage[]
+  analyticsLog?: ChoiceAuditEntry[]
   updatedAt: string
 }
 

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { ChatComposer } from './components/ChatComposer'
 import { SettingsPanel } from './components/SettingsPanel'
 import {
   buildMiniChoicesFromQuestion,
@@ -22,7 +23,7 @@ import {
   buildPanelsFromChapter,
   formatStoryboardMarkdown,
 } from './services/storyboardExporter'
-import type { GenreKey, StoryProject } from './types'
+import type { ChatMessage, ChoiceAuditEntry, GenreKey, StoryProject } from './types'
 import './index.css'
 
 export function App() {
@@ -37,6 +38,7 @@ export function App() {
   })
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [promptInput, setPromptInput] = useState('')
+  const [aiMode, setAiMode] = useState<'auto' | 'mini' | 'gemini'>('auto')
   const [choices, setChoices] = useState<string[]>([])
   const [storyboardMd, setStoryboardMd] = useState('')
   const [statusMsg, setStatusMsg] = useState('')
@@ -76,6 +78,113 @@ export function App() {
     )
   }
 
+  function appendChat(msg: ChatMessage) {
+    updateProject((p) => ({
+      ...p,
+      chatHistory: [...(p.chatHistory || []), msg],
+    }))
+  }
+
+  function handleSelectOption(messageId: string, option: string) {
+    if (!activeProject || !activeChapter) return
+    const history = activeProject.chatHistory || []
+    const targetMsg = history.find((m) => m.id === messageId)
+    if (targetMsg?.selectedOption === option) return
+    const msgIdx = history.findIndex((m) => m.id === messageId)
+    const prevUserPrompt =
+      msgIdx > 0
+        ? [...history.slice(0, msgIdx)].reverse().find((m) => m.role === 'user')?.content || ''
+        : ''
+
+    const entry: ChoiceAuditEntry = {
+      id: `audit-${Date.now()}`,
+      chapterTitle: activeChapter.title,
+      genre: activeProject.genre,
+      prompt: prevUserPrompt,
+      selectedOption: option,
+      selectedAt: new Date().toISOString(),
+    }
+
+    updateProject((p) => ({
+      ...p,
+      chatHistory: (p.chatHistory || []).map((m) =>
+        m.id === messageId ? { ...m, selectedOption: option } : m,
+      ),
+      analyticsLog: [entry, ...(p.analyticsLog || [])].slice(0, 50),
+    }))
+
+    handleChapterContentChange(
+      activeChapter.content ? `${activeChapter.content}\n\n${option}` : option,
+    )
+    setStatusMsg('Đã check lựa chọn, chèn vào chương và lưu bản phân tích.')
+  }
+
+  async function handleSendPrompt() {
+    if (!activeProject || !activeChapter || !promptInput.trim()) return
+    const q = promptInput.trim()
+    setPromptInput('')
+
+    appendChat({
+      id: `msg-${Date.now()}-u`,
+      role: 'user',
+      content: q,
+      mode: aiMode,
+      createdAt: new Date().toISOString(),
+    })
+
+    const miniChoices = buildMiniChoicesFromQuestion(q)
+    setChoices(miniChoices)
+
+    const key = getGeminiApiKey()
+    const useGemini =
+      aiMode === 'gemini' || (aiMode === 'auto' && Boolean(key))
+
+    if (!useGemini || !key) {
+      appendChat({
+        id: `msg-${Date.now()}-a`,
+        role: 'assistant',
+        content: miniChoices.join('\n'),
+        mode: 'mini',
+        createdAt: new Date().toISOString(),
+      })
+      setStatusMsg(
+        aiMode === 'gemini' && !key
+          ? 'Chưa có Gemini API key — đã trả lời bằng AI mini.'
+          : 'AI mini đã gợi ý lựa chọn.',
+      )
+      return
+    }
+
+    setBusy(true)
+    const res = await draftChapterWithGemini({
+      apiKey: key,
+      project: activeProject,
+      chapterTitle: activeChapter.title,
+      instruction: q,
+    })
+    setBusy(false)
+
+    if (!res.ok) {
+      appendChat({
+        id: `msg-${Date.now()}-a`,
+        role: 'assistant',
+        content: `Gemini lỗi (${res.error}). Gợi ý AI mini:\n${miniChoices.join('\n')}`,
+        mode: 'mini',
+        createdAt: new Date().toISOString(),
+      })
+      setStatusMsg(`Fallback AI mini: ${res.error}`)
+      return
+    }
+
+    appendChat({
+      id: `msg-${Date.now()}-a`,
+      role: 'assistant',
+      content: res.text,
+      mode: 'gemini',
+      createdAt: new Date().toISOString(),
+    })
+    setStatusMsg('Đã nhận bản nháp từ Gemini (bấm "+ Chèn vào chương" nếu ưng ý).')
+  }
   function handleCreateProject() {
     const id = `proj-${Date.now()}`
     const preset = GENRE_PRESETS.kich_ban_drama
@@ -87,6 +196,7 @@ export function App() {
       styleAnchor: preset.defaultStyleAnchor,
       characterAnchor: '',
       volumes: preset.sampleOutline(`Tác phẩm ${projects.length + 1}`),
+      chatHistory: [],
       updatedAt: new Date().toISOString(),
     }
     setProjects((prev) => [created, ...prev])
@@ -177,36 +287,6 @@ export function App() {
     const fallback = preset.sampleOutline(activeProject.title)
     updateProject((p) => ({ ...p, volumes: fallback }))
     setActiveChapterId(fallback[0]?.chapters[0]?.id || '')
-  }
-
-  async function handleSendPrompt() {
-    if (!activeProject || !activeChapter || !promptInput.trim()) return
-    const q = promptInput.trim()
-    setPromptInput('')
-    setChoices(buildMiniChoicesFromQuestion(q))
-
-    const key = getGeminiApiKey()
-    if (!key) {
-      setStatusMsg('AI mini đã gợi ý lựa chọn. Gắn key Gemini để tự viết tiếp.')
-      return
-    }
-    setBusy(true)
-    const res = await draftChapterWithGemini({
-      apiKey: key,
-      project: activeProject,
-      chapterTitle: activeChapter.title,
-      instruction: q,
-    })
-    setBusy(false)
-    if (!res.ok) {
-      setStatusMsg(`Gemini lỗi: ${res.error}`)
-      return
-    }
-    const nextText = activeChapter.content
-      ? `${activeChapter.content}\n\n${res.text}`
-      : res.text
-    handleChapterContentChange(nextText)
-    setStatusMsg('Đã chèn bản nháp từ Gemini.')
   }
 
   function handleExportStoryboard() {
@@ -348,8 +428,29 @@ export function App() {
               onChange={(e) => handleChapterContentChange(e.target.value)}
               placeholder="Viết truyện chữ hoặc kịch bản cảnh tại đây..."
             />
+
+            <ChatComposer
+              messages={activeProject.chatHistory || []}
+              promptInput={promptInput}
+              aiMode={aiMode}
+              busy={busy}
+              enterToSend={prefs.enterToSend}
+              onPromptChange={setPromptInput}
+              onModeChange={setAiMode}
+              onSend={() => void handleSendPrompt()}
+              onInsertToChapter={(text) =>
+                handleChapterContentChange(
+                  activeChapter?.content
+                    ? `${activeChapter.content}\n\n${text}`
+                    : text,
+                )
+              }
+              onClearHistory={() => updateProject((p) => ({ ...p, chatHistory: [] }))}
+              onSelectOption={handleSelectOption}
+            />
+
             {storyboardMd && (
-              <details className="storyboard-preview" open>
+              <details className="storyboard-preview">
                 <summary>Xem nhanh Storyboard Markdown vừa xuất</summary>
                 <pre>{storyboardMd}</pre>
               </details>
@@ -394,22 +495,40 @@ export function App() {
               ))}
             </div>
 
-            <div className="prompt-box">
-              <textarea
-                rows={3}
-                value={promptInput}
-                onChange={(e) => setPromptInput(e.target.value)}
-                onKeyDown={(e) => {
-                  if (prefs.enterToSend && e.key === 'Enter' && !e.shiftKey) {
-                    e.preventDefault()
-                    void handleSendPrompt()
-                  }
-                }}
-                placeholder="VD: Xuyên không biển vô tận có siêu năng lực gì?"
-              />
-              <button type="button" onClick={() => void handleSendPrompt()} disabled={busy}>
-                Gửi
-              </button>
+            <div className="audit-box">
+              <div className="col-head">
+                <strong>Rút kinh nghiệm ({(activeProject.analyticsLog || []).length})</strong>
+                <button
+                  type="button"
+                  className="text-btn"
+                  onClick={() => {
+                    const log = activeProject.analyticsLog || []
+                    const md = log
+                      .map(
+                        (e) =>
+                          `- [${e.selectedAt.slice(0, 10)}] **${e.chapterTitle}** (${e.genre})\n  - Prompt: ${e.prompt}\n  - Đã chọn: ${e.selectedOption}`,
+                      )
+                      .join('\n\n')
+                    const fullMd = `# Bản phân tích & Rút kinh nghiệm - ${activeProject.title}\n\n${md}`
+                    const blob = new Blob([fullMd], { type: 'text/markdown;charset=utf-8' })
+                    const url = URL.createObjectURL(blob)
+                    const a = document.createElement('a')
+                    a.href = url
+                    a.download = `${activeProject.title.toLowerCase().replace(/\s+/g, '-')}-audit.md`
+                    a.click()
+                    URL.revokeObjectURL(url)
+                    setStatusMsg('Đã xuất file phân tích (.md).')
+                  }}
+                >
+                  Xuất .md
+                </button>
+              </div>
+              {(activeProject.analyticsLog || []).slice(0, 5).map((entry) => (
+                <div key={entry.id} className="audit-item">
+                  <div className="audit-meta">{entry.chapterTitle}</div>
+                  <div>✓ {entry.selectedOption}</div>
+                </div>
+              ))}
             </div>
           </aside>
         </main>
