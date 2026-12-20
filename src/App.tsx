@@ -70,7 +70,28 @@ export function App() {
     const next = { ...prefs, activeProjectId: activeProject?.id || null }
     savePrefs(next)
   }, [prefs, activeProject?.id])
-
+const auditStats = useMemo(() => {
+    const log = activeProject?.analyticsLog || []
+    const counts = { A: 0, B: 0, C: 0, Khac: 0 }
+    for (const entry of log) {
+      const m = entry.selectedOption.trim().match(/^([ABC])[.)\s]/i)
+      if (m) counts[m[1].toUpperCase() as 'A' | 'B' | 'C']++
+      else counts.Khac++
+    }
+    const total = log.length
+    const pct = (n: number) => (total === 0 ? 0 : Math.round((n / total) * 100))
+    return {
+      total,
+      items: [
+        { label: 'A', count: counts.A, pct: pct(counts.A) },
+        { label: 'B', count: counts.B, pct: pct(counts.B) },
+        { label: 'C', count: counts.C, pct: pct(counts.C) },
+        ...(counts.Khac > 0
+          ? [{ label: 'Khác', count: counts.Khac, pct: pct(counts.Khac) }]
+          : []),
+      ],
+    }
+  }, [activeProject?.analyticsLog])
   function updateProject(updater: (p: StoryProject) => StoryProject) {
     if (!activeProject) return
     setProjects((prev) =>
@@ -600,6 +621,26 @@ export function App() {
                   Xuất .md
                 </button>
               </div>
+              {auditStats.total > 0 && (
+                <div className="audit-stats">
+                  {auditStats.items.map((item) => (
+                    <div key={item.label} className="audit-stat-row">
+                      <div className="audit-stat-label">
+                        <span>{item.label}</span>
+                        <span>
+                          {item.count} ({item.pct}%)
+                        </span>
+                      </div>
+                      <div className="audit-stat-track">
+                        <div
+                          className="audit-stat-fill"
+                          style={{ width: `${item.pct}%` }}
+                        />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
               {(activeProject.analyticsLog || []).slice(0, 5).map((entry) => (
                 <div key={entry.id} className="audit-item">
                   <div className="audit-meta">{entry.chapterTitle}</div>
