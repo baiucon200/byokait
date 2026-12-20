@@ -46,6 +46,10 @@ export function App() {
   const [choices, setChoices] = useState<string[]>([])
   const [leftTab, setLeftTab] = useState<'structure' | 'notes'>('structure')
   const [centerMode, setCenterMode] = useState<'split' | 'write' | 'chat'>('split')
+  const [historyOpen, setHistoryOpen] = useState(false)
+  const [flowPhase, setFlowPhase] = useState<'idle' | 'review' | 'executing'>('idle')
+  const [pendingPlan, setPendingPlan] = useState<{ title: string; volumeTitle: string; chapterTitles: string[] } | null>(null)
+  const [streamingChapterId, setStreamingChapterId] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [statusMsg, setStatusMsg] = useState('')
   const [importPreview, setImportPreview] = useState<ImportPreview | null>(null)
@@ -64,6 +68,11 @@ export function App() {
     }
     return activeProject.volumes[0]?.chapters[0]
   }, [activeProject, activeChapterId])
+
+  const activeVolume = useMemo(() => {
+    if (!activeProject || !activeChapter) return undefined
+    return activeProject.volumes.find((v) => v.chapters.some((c) => c.id === activeChapter.id))
+  }, [activeProject, activeChapter])
 
   useEffect(() => {
     saveProjects(projects)
@@ -152,6 +161,16 @@ export function App() {
     })
     setChoices(miniReply.options)
 
+    if (!customPrompt && !q.startsWith('Phản biện cảnh')) {
+      const preset = GENRE_PRESETS[activeProject.genre]
+      setPendingPlan({
+        title: q,
+        volumeTitle: `${preset.volumeLabel}: ${q}`,
+        chapterTitles: miniReply.options.length > 0 ? miniReply.options : [`${preset.chapterLabel} 1`, `${preset.chapterLabel} 2`],
+      })
+      setFlowPhase('review')
+    }
+
     const key = getGeminiApiKey()
     const useGemini = aiMode === 'gemini' || (aiMode === 'auto' && Boolean(key))
 
@@ -203,6 +222,59 @@ export function App() {
     })
     setStatusMsg('Đã nhận bản nháp từ Gemini (bấm "+ Chèn vào chương" nếu ưng ý).')
   }
+  async function handleExecutePlan() {
+    if (!activeProject || !pendingPlan) return
+    setFlowPhase('executing')
+    const volId = `vol-${Date.now()}`
+    const newChapters = pendingPlan.chapterTitles.map((chTitle, idx) => ({
+      id: `ch-${Date.now()}-${idx}`,
+      title: chTitle,
+      content: '',
+    }))
+
+    const newVolume = {
+      id: volId,
+      title: pendingPlan.volumeTitle,
+      chapters: newChapters,
+    }
+
+    updateProject((p) => ({
+      ...p,
+      volumes: [...p.volumes, newVolume],
+    }))
+
+    const key = getGeminiApiKey()
+    for (const ch of newChapters) {
+      setStreamingChapterId(ch.id)
+      setActiveChapterId(ch.id)
+      let textContent = ''
+      if (key) {
+        const res = await draftChapterWithGemini({
+          apiKey: key,
+          project: activeProject,
+          chapterTitle: ch.title,
+          instruction: pendingPlan.title,
+        })
+        textContent = res.ok ? res.text : `[Gemini lỗi: ${res.error}]`
+      } else {
+        textContent = `[AI mini bản nháp cho ${ch.title}]`
+      }
+
+      updateProject((p) => ({
+        ...p,
+        volumes: p.volumes.map((v) => ({
+          ...v,
+          chapters: v.chapters.map((c) => (c.id === ch.id ? { ...c, content: textContent } : c)),
+        })),
+      }))
+    }
+
+    setStreamingChapterId(null)
+    setFlowPhase('idle')
+    setPendingPlan(null)
+    setStatusMsg('Đã hoàn thành thực thi kế hoạch cấu trúc và nội dung tự động.')
+  }
+
   async function handleFileImport(file: File) {
     const ext = file.name.split('.').pop()?.toLowerCase()
     if (ext !== 'txt' && ext !== 'md') {
@@ -479,6 +551,9 @@ export function App() {
 
             {leftTab === 'structure' ? (
               <>
+                <div style={{ fontSize: '12px', marginBottom: '8px', padding: '6px', background: 'rgba(255,255,255,0.05)', borderRadius: '4px', wordBreak: 'break-word' }}>
+                  <strong>{activeProject.title}</strong> → <strong>{activeVolume?.title || ''}</strong> → <strong>{activeChapter?.title || ''}</strong>
+                </div>
                 <div style={{ display: 'flex', gap: '6px', marginBottom: '8px' }}>
                   <button type="button" className="full-btn" onClick={handleAddVolume} style={{ flex: 1 }}>
                     + Thêm {GENRE_PRESETS[activeProject.genre].volumeLabel}
@@ -488,24 +563,30 @@ export function App() {
                   </button>
                 </div>
                 <div className="tree-list">
-                  {activeProject.volumes.map((vol) => (
-                    <div key={vol.id} className="vol-block">
-                      <div className="vol-row">
-                        <span>{vol.title}</span>
-                        <button type="button" onClick={() => handleAddChapter(vol.id)}>+</button>
+                  {activeProject.volumes.map((vol) => {
+                    const hasActive = vol.chapters.some((c) => c.id === activeChapter?.id)
+                    return (
+                      <div key={vol.id} className={`vol-block ${hasActive ? 'has-active' : ''}`}>
+                        <div className="vol-row">
+                          <span>{vol.title}</span>
+                          <button type="button" onClick={() => handleAddChapter(vol.id)}>+</button>
+                        </div>
+                        {vol.chapters.map((ch) => {
+                          const isStreaming = streamingChapterId === ch.id
+                          return (
+                            <button
+                              key={ch.id}
+                              type="button"
+                              className={`ch-item ${activeChapter?.id === ch.id ? 'active' : ''} ${isStreaming ? 'streaming' : ''}`}
+                              onClick={() => setActiveChapterId(ch.id)}
+                            >
+                              {ch.title} {isStreaming && '⏳'}
+                            </button>
+                          )
+                        })}
                       </div>
-                      {vol.chapters.map((ch) => (
-                        <button
-                          key={ch.id}
-                          type="button"
-                          className={`ch-item ${activeChapter?.id === ch.id ? 'active' : ''}`}
-                          onClick={() => setActiveChapterId(ch.id)}
-                        >
-                          {ch.title}
-                        </button>
-                      ))}
-                    </div>
-                  ))}
+                    )
+                  })}
                 </div>
               </>
             ) : (
@@ -575,6 +656,46 @@ export function App() {
 
             {(centerMode === 'split' || centerMode === 'write') && (
               <>
+                {flowPhase === 'review' && pendingPlan && (
+                  <div style={{ background: 'rgba(30, 41, 59, 0.95)', border: '1px solid #3b82f6', borderRadius: '8px', padding: '12px', marginBottom: '12px' }}>
+                    <h4 style={{ margin: '0 0 8px 0', color: '#60a5fa' }}>Duyệt kế hoạch cấu trúc tự động</h4>
+                    <label style={{ display: 'block', fontSize: '12px', marginBottom: '6px' }}>
+                      Tên Tập / Hồi:
+                      <input
+                        type="text"
+                        value={pendingPlan.volumeTitle}
+                        onChange={(e) => setPendingPlan({ ...pendingPlan, volumeTitle: e.target.value })}
+                        style={{ width: '100%', marginTop: '2px', background: 'rgba(0,0,0,0.3)', color: '#fff', border: '1px solid #475569', borderRadius: '4px', padding: '6px' }}
+                      />
+                    </label>
+                    <div style={{ fontSize: '12px', marginBottom: '6px' }}>Danh sách Chương / Cảnh:</div>
+                    {pendingPlan.chapterTitles.map((chTitle, idx) => (
+                      <input
+                        key={idx}
+                        type="text"
+                        value={chTitle}
+                        onChange={(e) => {
+                          const updated = [...pendingPlan.chapterTitles]
+                          updated[idx] = e.target.value
+                          setPendingPlan({ ...pendingPlan, chapterTitles: updated })
+                        }}
+                        style={{ width: '100%', marginBottom: '4px', background: 'rgba(0,0,0,0.3)', color: '#fff', border: '1px solid #475569', borderRadius: '4px', padding: '4px 6px', fontSize: '12px' }}
+                      />
+                    ))}
+                    <div style={{ display: 'flex', gap: '8px', marginTop: '10px', justifyContent: 'flex-end' }}>
+                      <button type="button" onClick={() => { setFlowPhase('idle'); setPendingPlan(null); }}>Hủy</button>
+                      <button type="button" className="primary-btn" onClick={() => void handleExecutePlan()}>Chạy thực thi</button>
+                    </div>
+                  </div>
+                )}
+
+                {flowPhase === 'executing' && (
+                  <div style={{ background: 'rgba(15, 23, 42, 0.95)', border: '1px solid #10b981', borderRadius: '8px', padding: '12px', marginBottom: '12px', textAlign: 'center' }}>
+                    <div style={{ color: '#34d399', fontWeight: 600 }}>Đang thực thi cấu trúc và sinh nội dung tự động...</div>
+                    <div className="muted" style={{ fontSize: '12px', marginTop: '4px' }}>Hệ thống đang gọi AI để viết các chương theo kế hoạch.</div>
+                  </div>
+                )}
+
                 <div className="editor-meta">
                   <input
                     className="title-input"
@@ -600,6 +721,8 @@ export function App() {
                 aiMode={aiMode}
                 busy={busy}
                 enterToSend={prefs.enterToSend}
+                historyOpen={historyOpen}
+                onToggleHistory={() => setHistoryOpen((v) => !v)}
                 onPromptChange={setPromptInput}
                 onModeChange={setAiMode}
                 onSend={() => void handleSendPrompt()}
@@ -649,26 +772,6 @@ export function App() {
                 </button>
               ))}
             </div>
-
-            <div className="audit-box">
-              <div className="col-head">
-                <strong>Rút kinh nghiệm ({(activeProject.analyticsLog || []).length})</strong>
-                <button
-                  type="button"
-                  className="text-btn"
-                  onClick={handleExportAuditMd}
-                >
-                  Xuất .md
-                </button>
-              </div>
-
-              {(activeProject.analyticsLog || []).slice(0, 5).map((entry) => (
-                <div key={entry.id} className="audit-item">
-                  <div className="audit-meta">{entry.chapterTitle}</div>
-                  <div>✓ {entry.selectedOption}</div>
-                </div>
-              ))}
-            </div>
           </aside>
         </main>
       )}
@@ -716,4 +819,3 @@ export function App() {
   )
 }
 
-export default App

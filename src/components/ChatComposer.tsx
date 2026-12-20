@@ -1,4 +1,3 @@
-import { useEffect, useRef } from 'react'
 import type { ChatMessage } from '../types'
 
 interface ChatComposerProps {
@@ -7,6 +6,8 @@ interface ChatComposerProps {
   aiMode: 'auto' | 'mini' | 'gemini'
   busy: boolean
   enterToSend: boolean
+  historyOpen: boolean
+  onToggleHistory: () => void
   onPromptChange: (val: string) => void
   onModeChange: (mode: 'auto' | 'mini' | 'gemini') => void
   onSend: () => void
@@ -21,6 +22,8 @@ export function ChatComposer({
   aiMode,
   busy,
   enterToSend,
+  historyOpen,
+  onToggleHistory,
   onPromptChange,
   onModeChange,
   onSend,
@@ -28,69 +31,66 @@ export function ChatComposer({
   onInsertToChapter,
   onClearHistory,
 }: ChatComposerProps) {
-  const endRef = useRef<HTMLDivElement>(null)
-
-  useEffect(() => {
-    endRef.current?.scrollIntoView({ behavior: 'smooth' })
-  }, [messages.length])
-
   return (
-    <div className="chat-panel">
-      <div className="chat-head">
-        <strong>Trao đổi ý tưởng ({messages.length})</strong>
-        {messages.length > 0 && (
-          <button type="button" className="text-btn" onClick={onClearHistory}>
-            Xóa lịch sử
-          </button>
-        )}
-      </div>
-
-      <div className="chat-history">
-        {messages.length === 0 ? (
-          <div className="chat-empty">
-            Chưa có lịch sử chat. Nhập ý tưởng bên dưới để bắt đầu.
-          </div>
-        ) : (
-          messages.map((msg) => (
-            <div key={msg.id} className={`chat-bubble ${msg.role}`}>
-              <div className="chat-bubble-meta">
-                <span>{msg.role === 'user' ? 'Bạn' : `AI (${msg.mode})`}</span>
-                {msg.role === 'assistant' && (
-                  <button
-                    type="button"
-                    className="text-btn"
-                    onClick={() => onInsertToChapter(msg.content)}
-                  >
-                    + Chèn vào chương
-                  </button>
-                )}
-              </div>
-
-              {msg.content && <div className="chat-bubble-body">{msg.content}</div>}
-
-              {msg.role === 'assistant' && msg.options && msg.options.length > 0 && (
-                <div className="option-list">
-                  {msg.options.map((opt) => {
-                    const picked = msg.selectedOption === opt
-                    return (
-                      <button
-                        key={opt}
-                        type="button"
-                        className={`option-chip ${picked ? 'selected' : ''}`}
-                        onClick={() => onSelectOption(msg.id, opt)}
-                      >
-                        <span>{picked ? `✓ ${opt}` : opt}</span>
-                        <span className="option-tag">{picked ? 'Đã chọn' : 'Chọn'}</span>
-                      </button>
-                    )
-                  })}
-                </div>
+    <div className="chat-dock">
+      {historyOpen && (
+        <div className="chat-history-drawer">
+          <div className="chat-head">
+            <strong>Lịch sử trò chuyện ({messages.length})</strong>
+            <div className="chat-head-actions">
+              {messages.length > 0 && (
+                <button type="button" className="text-btn" onClick={onClearHistory}>
+                  Xóa lịch sử
+                </button>
               )}
+              <button type="button" className="text-btn" onClick={onToggleHistory}>
+                Đóng
+              </button>
             </div>
-          ))
-        )}
-        <div ref={endRef} />
-      </div>
+          </div>
+          <div className="chat-list">
+            {messages.length === 0 ? (
+              <div className="empty-hint">Chưa có lịch sử trò chuyện.</div>
+            ) : (
+              messages.map((m) => (
+                <div key={m.id} className={`chat-msg ${m.role}`}>
+                  <div className="chat-meta">
+                    <span>{m.role === 'user' ? 'Bạn' : `AI (${m.mode})`}</span>
+                    {m.role === 'assistant' && (
+                      <button
+                        type="button"
+                        className="text-btn"
+                        onClick={() => onInsertToChapter(m.content)}
+                      >
+                        + Chèn vào
+                      </button>
+                    )}
+                  </div>
+                  <div className="chat-body">{m.content}</div>
+                  {m.options && m.options.length > 0 && (
+                    <div className="choice-list">
+                      {m.options.map((opt) => {
+                        const picked = m.selectedOption === opt
+                        return (
+                          <button
+                            key={opt}
+                            type="button"
+                            className={`choice-btn ${picked ? 'selected' : ''}`}
+                            onClick={() => onSelectOption(m.id, opt)}
+                          >
+                            <span>{opt}</span>
+                            <span className="choice-tag">{picked ? 'Đã chọn' : 'Chọn'}</span>
+                          </button>
+                        )
+                      })}
+                    </div>
+                  )}
+                </div>
+              ))
+            )}
+          </div>
+        </div>
+      )}
 
       <div className="pill-composer">
         <button
@@ -104,6 +104,15 @@ export function ChatComposer({
           }}
         >
           +
+        </button>
+
+        <button
+          type="button"
+          className={`pill-icon-btn ${historyOpen ? 'active' : ''}`}
+          title="Bật/tắt lịch sử trò chuyện"
+          onClick={onToggleHistory}
+        >
+          Lịch sử ({messages.length})
         </button>
 
         <textarea
