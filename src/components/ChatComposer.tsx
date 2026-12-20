@@ -32,7 +32,14 @@ export function ChatComposer({
   onClearHistory,
 }: ChatComposerProps) {
   return (
-    <div className="chat-dock">
+    <div
+      className="chat-dock"
+      onKeyDown={(e) => {
+        if (e.key === 'Escape' && historyOpen) {
+          onToggleHistory()
+        }
+      }}
+    >
       {historyOpen && (
         <div className="chat-history-drawer">
           <div className="chat-head">
@@ -48,7 +55,7 @@ export function ChatComposer({
               </button>
             </div>
           </div>
-          <div className="chat-list">
+          <div className="chat-list" style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
             {messages.length === 0 ? (
               <div className="empty-hint">Chưa có lịch sử trò chuyện.</div>
             ) : (
@@ -109,6 +116,7 @@ export function ChatComposer({
         <button
           type="button"
           className={`pill-icon-btn ${historyOpen ? 'active' : ''}`}
+          style={{ whiteSpace: 'nowrap', flexShrink: 0 }}
           title="Bật/tắt lịch sử trò chuyện"
           onClick={onToggleHistory}
         >
@@ -118,7 +126,18 @@ export function ChatComposer({
         <textarea
           rows={1}
           className="pill-input"
+          style={{ minWidth: 0, flex: 1 }}
           value={promptInput}
+          onClick={() => {
+            if (!historyOpen) {
+              onToggleHistory()
+            }
+          }}
+          onFocus={() => {
+            if (!historyOpen) {
+              onToggleHistory()
+            }
+          }}
           onChange={(e) => onPromptChange(e.target.value)}
           onKeyDown={(e) => {
             if (e.nativeEvent.isComposing) return

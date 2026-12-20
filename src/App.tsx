@@ -47,7 +47,6 @@ export function App() {
   const [aiMode, setAiMode] = useState<'auto' | 'mini' | 'gemini'>('auto')
   const [choices, setChoices] = useState<string[]>([])
   const [leftTab, setLeftTab] = useState<'structure' | 'notes'>('structure')
-  const [centerMode, setCenterMode] = useState<'split' | 'write' | 'chat'>('split')
   const [historyOpen, setHistoryOpen] = useState(false)
   const [flowPhase, setFlowPhase] = useState<'idle' | 'review' | 'executing'>('idle')
   const [pendingPlan, setPendingPlan] = useState<{ title: string; volumeTitle: string; chapterTitles: string[] } | null>(null)
@@ -550,88 +549,58 @@ export function App() {
           />
 
           <section className="col-editor">
-            <div className="center-mode-bar" style={{ display: 'flex', gap: '8px', marginBottom: '8px' }}>
-              <button
-                type="button"
-                className={`text-btn ${centerMode === 'split' ? 'active' : ''}`}
-                onClick={() => setCenterMode('split')}
-                style={{ padding: '4px 10px', background: centerMode === 'split' ? 'rgba(255,255,255,0.15)' : 'transparent', borderRadius: '4px' }}
-              >
-                Chia đôi
-              </button>
-              <button
-                type="button"
-                className={`text-btn ${centerMode === 'write' ? 'active' : ''}`}
-                onClick={() => setCenterMode('write')}
-                style={{ padding: '4px 10px', background: centerMode === 'write' ? 'rgba(255,255,255,0.15)' : 'transparent', borderRadius: '4px' }}
-              >
-                Viết
-              </button>
-              <button
-                type="button"
-                className={`text-btn ${centerMode === 'chat' ? 'active' : ''}`}
-                onClick={() => setCenterMode('chat')}
-                style={{ padding: '4px 10px', background: centerMode === 'chat' ? 'rgba(255,255,255,0.15)' : 'transparent', borderRadius: '4px' }}
-              >
-                Chat
-              </button>
-            </div>
+            {/* Bỏ nút chuyển mode Chia đôi / Viết / Chat cũ */}
 
-            {(centerMode === 'split' || centerMode === 'write') && (
-              <>
-                <ReviewPlanPanel
-                  flowPhase={flowPhase}
-                  pendingPlan={pendingPlan}
-                  busy={busy}
-                  onChangePlan={(next) => setPendingPlan(next)}
-                  onExecute={() => void handleExecutePlan()}
-                  onCancel={() => {
-                    setFlowPhase('idle')
-                    setPendingPlan(null)
-                  }}
-                />
+            <ReviewPlanPanel
+              flowPhase={flowPhase}
+              pendingPlan={pendingPlan}
+              busy={busy}
+              onChangePlan={(next) => setPendingPlan(next)}
+              onExecute={() => void handleExecutePlan()}
+              onCancel={() => {
+                setFlowPhase('idle')
+                setPendingPlan(null)
+              }}
+            />
 
-                <div className="editor-meta">
-                  <input
-                    className="title-input"
-                    value={activeProject.title}
-                    onChange={(e) => updateProject((p) => ({ ...p, title: e.target.value }))}
-                    placeholder="Tên tác phẩm"
-                  />
-                  <span className="muted">{wordCount} từ</span>
-                </div>
-                <textarea
-                  className="editor-area"
-                  value={activeChapter?.content || ''}
-                  onChange={(e) => handleChapterContentChange(e.target.value)}
-                  placeholder="Viết truyện chữ hoặc kịch bản cảnh tại đây..."
-                />
-              </>
-            )}
-
-            {(centerMode === 'split' || centerMode === 'chat') && (
-              <ChatComposer
-                messages={activeProject.chatHistory || []}
-                promptInput={promptInput}
-                aiMode={aiMode}
-                busy={busy}
-                enterToSend={prefs.enterToSend}
-                historyOpen={historyOpen}
-                onToggleHistory={() => setHistoryOpen((v) => !v)}
-                onPromptChange={setPromptInput}
-                onModeChange={setAiMode}
-                onSend={() => void handleSendPrompt()}
-                onInsertToChapter={(text) =>
-                  handleChapterContentChange(
-                    activeChapter?.content
-                      ? `${activeChapter.content}\n\n${text}`
-                      : text,
-                  )
-                }
-                onClearHistory={() => updateProject((p) => ({ ...p, chatHistory: [] }))}
-                onSelectOption={handleSelectOption}
+            <div className="editor-meta">
+              <input
+                className="title-input"
+                value={activeProject.title}
+                onChange={(e) => updateProject((p) => ({ ...p, title: e.target.value }))}
+                placeholder="Tên tác phẩm"
               />
-            )}
+              <span className="muted">{wordCount} từ</span>
+            </div>
+            <textarea
+              className="editor-area"
+              style={{ flex: 1, maxHeight: 'none', height: '100%', minHeight: '300px', paddingBottom: '40px' }}
+              value={activeChapter?.content || ''}
+              onChange={(e) => handleChapterContentChange(e.target.value)}
+              placeholder="Viết truyện chữ hoặc kịch bản cảnh tại đây..."
+            />
+
+            <ChatComposer
+              messages={activeProject.chatHistory || []}
+              promptInput={promptInput}
+              aiMode={aiMode}
+              busy={busy}
+              enterToSend={prefs.enterToSend}
+              historyOpen={historyOpen}
+              onToggleHistory={() => setHistoryOpen((v) => !v)}
+              onPromptChange={setPromptInput}
+              onModeChange={setAiMode}
+              onSend={() => void handleSendPrompt()}
+              onInsertToChapter={(text) =>
+                handleChapterContentChange(
+                  activeChapter?.content
+                    ? `${activeChapter.content}\n\n${text}`
+                    : text,
+                )
+              }
+              onClearHistory={() => updateProject((p) => ({ ...p, chatHistory: [] }))}
+              onSelectOption={handleSelectOption}
+            />
 
             {storyboardMd && (
               <details className="storyboard-preview">
