@@ -113,31 +113,13 @@ export function ChatComposer({
           +
         </button>
 
-        <button
-          type="button"
-          className={`pill-icon-btn ${historyOpen ? 'active' : ''}`}
-          style={{ whiteSpace: 'nowrap', flexShrink: 0 }}
-          title="Bật/tắt lịch sử trò chuyện"
-          onClick={onToggleHistory}
-        >
-          Lịch sử ({messages.length})
-        </button>
-
         <textarea
           rows={1}
           className="pill-input"
           style={{ minWidth: 0, flex: 1 }}
           value={promptInput}
-          onClick={() => {
-            if (!historyOpen) {
-              onToggleHistory()
-            }
-          }}
-          onFocus={() => {
-            if (!historyOpen) {
-              onToggleHistory()
-            }
-          }}
+          onClick={() => !historyOpen && onToggleHistory()}
+          onFocus={() => !historyOpen && onToggleHistory()}
           onChange={(e) => onPromptChange(e.target.value)}
           onKeyDown={(e) => {
             if (e.nativeEvent.isComposing) return

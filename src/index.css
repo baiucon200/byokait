@@ -15,10 +15,10 @@ button:hover { border-color: #6c8cff; }
 .vol-row { display: flex; justify-content: space-between; font-size: 13px; color: #9aa4b8; }
 .ch-item { display: block; width: 100%; text-align: left; margin-top: 4px; background: transparent; border-color: transparent; }
 .ch-item.active { background: #1e2638; border-color: #4f6ee8; }
-.col-editor { display: flex; flex-direction: column; padding: 14px; gap: 10px; min-height: 0; overflow: hidden; position: relative; }
+.col-editor { position: relative; display: flex; flex-direction: column; min-height: 0; overflow: hidden; padding: 14px; gap: 10px; }
 .editor-meta { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
 .title-input { flex: 1; font-size: 18px; font-weight: 600; }
-.editor-area { flex: 0 0 auto; min-height: 200px; max-height: 44vh; resize: vertical; line-height: 1.65; padding: 14px; }
+.editor-area { flex: 1; min-height: 0; padding-bottom: 88px; max-height: none; resize: none; line-height: 1.65; padding: 14px; }
 .storyboard-preview pre { max-height: 160px; overflow: auto; background: #141821; padding: 10px; border-radius: 6px; font-size: 12px; }
 .field-label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: #a7b0c2; }
 .choices { display: flex; flex-direction: column; gap: 6px; }
@@ -43,8 +43,8 @@ hr { border: 0; border-top: 1px solid #252b38; width: 100%; margin: 0; }
 .chat-bubble.user { align-self: flex-end; max-width: 82%; background: #26314a; border: 1px solid #35476e; }
 .chat-bubble.assistant { align-self: flex-start; max-width: 92%; background: #1a1f2b; border: 1px solid #2a3142; }
 .chat-bubble-meta { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 11px; color: #8c96ab; margin-bottom: 4px; }
-.chat-dock { margin-top: auto; position: sticky; bottom: 0; z-index: 5; display: flex; flex-direction: column; }
-.chat-history-drawer { max-height: 45vh; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; background: #151923; border: 1px solid #2d3548; border-radius: 10px; padding: 10px; margin-bottom: 8px; box-shadow: 0 -4px 16px rgba(0,0,0,0.4); }
+.chat-dock { position: absolute; left: 12px; right: 12px; bottom: 12px; z-index: 20; pointer-events: auto; display: flex; flex-direction: column; }
+.chat-history-drawer { max-height: 45vh; overflow-y: auto; margin-bottom: 8px; display: flex; flex-direction: column; gap: 8px; background: #151923; border: 1px solid #2d3548; border-radius: 10px; padding: 10px; box-shadow: 0 -4px 16px rgba(0,0,0,0.4); }
 .pill-composer { display: flex; align-items: center; gap: 8px; width: 100%; background: #1c202a; border: 1px solid #30374a; border-radius: 999px; padding: 6px 8px 6px 10px; }
 .pill-icon-btn { width: 32px; height: 32px; border-radius: 50%; border: 0; background: transparent; color: #c7d0e0; font-size: 20px; display: grid; place-items: center; padding: 0; }
 .pill-icon-btn:hover { background: #2a3040; }
