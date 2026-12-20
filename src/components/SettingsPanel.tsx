@@ -1,9 +1,14 @@
-import { useRef, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { getGeminiApiKey, setGeminiApiKey } from '../services/geminiClient'
+import { buildPersonalAiSummary } from '../services/genrePresets'
+import type { ChoiceAuditEntry } from '../types'
 
 interface SettingsPanelProps {
   open: boolean
   enterToSend: boolean
+  projectTitle?: string
+  analyticsLog?: ChoiceAuditEntry[]
+  onExportAuditMd?: () => void
   onToggleEnterToSend: (val: boolean) => void
   onExportBackup: () => void
   onImportBackup: (rawJson: string) => { ok: boolean; error?: string }
@@ -14,6 +19,9 @@ interface SettingsPanelProps {
 export function SettingsPanel({
   open,
   enterToSend,
+  projectTitle = 'Tác phẩm',
+  analyticsLog = [],
+  onExportAuditMd,
   onToggleEnterToSend,
   onExportBackup,
   onImportBackup,
@@ -23,6 +31,11 @@ export function SettingsPanel({
   const [apiKey, setApiKey] = useState(() => getGeminiApiKey())
   const [status, setStatus] = useState('')
   const fileInputRef = useRef<HTMLInputElement>(null)
+
+  const summary = useMemo(
+    () => buildPersonalAiSummary(analyticsLog),
+    [analyticsLog],
+  )
 
   if (!open) return null
 
@@ -90,6 +103,31 @@ export function SettingsPanel({
           >
             Lấy API key miễn phí (mở tab mới)
           </a>
+        </div>
+
+        <hr />
+
+        <div className="settings-group">
+          <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
+            <div className="group-title">Trí tuệ cá nhân · {projectTitle}</div>
+            {onExportAuditMd && (
+              <button type="button" onClick={onExportAuditMd}>Xuất .md</button>
+            )}
+          </div>
+          <div className="muted">
+            Tổng chốt: <strong>{summary.total}</strong> · A: {summary.counts.A} · B: {summary.counts.B} · C: {summary.counts.C} · Khác: {summary.counts.Khac}
+          </div>
+          <div className="muted">{summary.tasteNote}</div>
+          {summary.recent.length > 0 && (
+            <div className="audit-box">
+              {summary.recent.map((entry) => (
+                <div key={entry.id} className="audit-item">
+                  <div className="audit-meta">{entry.chapterTitle}</div>
+                  <div>✓ {entry.selectedOption}</div>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
 
         <hr />

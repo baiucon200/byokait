@@ -15,7 +15,53 @@ export interface MiniChatReply {
   draftSnippet: string
   options: string[]
 }
+export interface PersonalAiSummary {
+  total: number
+  counts: { A: number; B: number; C: number; Khac: number }
+  dominantLabel: string
+  tasteNote: string
+  recent: ChoiceAuditEntry[]
+}
 
+export function buildPersonalAiSummary(
+  log: ChoiceAuditEntry[] = [],
+): PersonalAiSummary {
+  const counts = { A: 0, B: 0, C: 0, Khac: 0 }
+  for (const entry of log) {
+    const m = entry.selectedOption.trim().match(/^([ABC])[.)\s]/i)
+    if (m) counts[m[1].toUpperCase() as 'A' | 'B' | 'C']++
+    else counts.Khac++
+  }
+
+  const entries: Array<[string, number]> = [
+    ['A', counts.A],
+    ['B', counts.B],
+    ['C', counts.C],
+    ['Khác', counts.Khac],
+  ]
+  entries.sort((a, b) => b[1] - a[1])
+
+  const total = log.length
+  const dominantLabel = total === 0 ? 'Chưa có' : entries[0][0]
+  const tasteNote =
+    total === 0
+      ? 'Chưa đủ dữ liệu chọn để tổng hợp gu.'
+      : dominantLabel === 'A'
+        ? 'Nghiêng về phản đòn nhanh, đẩy cao trào sớm.'
+        : dominantLabel === 'B'
+          ? 'Nghiêng về giấu bài, tăng chiều sâu tâm lý.'
+          : dominantLabel === 'C'
+            ? 'Nghiêng về đổi biến số, xoay trục đồng minh.'
+            : 'Phân tán giữa nhiều hướng tùy biến.'
+
+  return {
+    total,
+    counts,
+    dominantLabel,
+    tasteNote,
+    recent: log.slice(0, 5),
+  }
+}
 export const GENRE_PRESETS: Record<GenreKey, GenrePreset> = {
   tu_tien: {
     key: 'tu_tien',

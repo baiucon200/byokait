@@ -70,6 +70,7 @@ export function App() {
     const next = { ...prefs, activeProjectId: activeProject?.id || null }
     savePrefs(next)
   }, [prefs, activeProject?.id])
+
 const auditStats = useMemo(() => {
     const log = activeProject?.analyticsLog || []
     const counts = { A: 0, B: 0, C: 0, Khac: 0 }
@@ -381,6 +382,26 @@ const auditStats = useMemo(() => {
     setStatusMsg('Đã xuất Storyboard (.md).')
   }
 
+  function handleExportAuditMd() {
+    if (!activeProject) return
+    const log = activeProject.analyticsLog || []
+    const md = log
+      .map(
+        (e) =>
+          `- [${e.selectedAt.slice(0, 10)}] **${e.chapterTitle}** (${e.genre})\n  - Prompt: ${e.prompt}\n  - Đã chọn: ${e.selectedOption}`,
+      )
+      .join('\n\n')
+    const fullMd = `# Bản phân tích & Rút kinh nghiệm - ${activeProject.title}\n\n${md}`
+    const blob = new Blob([fullMd], { type: 'text/markdown;charset=utf-8' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `${activeProject.title.toLowerCase().replace(/\s+/g, '-')}-audit.md`
+    a.click()
+    URL.revokeObjectURL(url)
+    setStatusMsg('Đã xuất file phân tích (.md).')
+  }
+
   function handleExportBackup() {
     const json = exportBackupJson(projects, prefs)
     const blob = new Blob([json], { type: 'application/json;charset=utf-8' })
@@ -599,24 +620,7 @@ const auditStats = useMemo(() => {
                 <button
                   type="button"
                   className="text-btn"
-                  onClick={() => {
-                    const log = activeProject.analyticsLog || []
-                    const md = log
-                      .map(
-                        (e) =>
-                          `- [${e.selectedAt.slice(0, 10)}] **${e.chapterTitle}** (${e.genre})\n  - Prompt: ${e.prompt}\n  - Đã chọn: ${e.selectedOption}`,
-                      )
-                      .join('\n\n')
-                    const fullMd = `# Bản phân tích & Rút kinh nghiệm - ${activeProject.title}\n\n${md}`
-                    const blob = new Blob([fullMd], { type: 'text/markdown;charset=utf-8' })
-                    const url = URL.createObjectURL(blob)
-                    const a = document.createElement('a')
-                    a.href = url
-                    a.download = `${activeProject.title.toLowerCase().replace(/\s+/g, '-')}-audit.md`
-                    a.click()
-                    URL.revokeObjectURL(url)
-                    setStatusMsg('Đã xuất file phân tích (.md).')
-                  }}
+                  onClick={handleExportAuditMd}
                 >
                   Xuất .md
                 </button>
@@ -682,6 +686,9 @@ const auditStats = useMemo(() => {
       <SettingsPanel
         open={settingsOpen}
         enterToSend={prefs.enterToSend}
+        projectTitle={activeProject?.title}
+        analyticsLog={activeProject?.analyticsLog}
+        onExportAuditMd={handleExportAuditMd}
         onToggleEnterToSend={(val) => setPrefs((prev) => ({ ...prev, enterToSend: val }))}
         onExportBackup={handleExportBackup}
         onImportBackup={handleImportBackup}

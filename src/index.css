@@ -55,11 +55,6 @@ hr { border: 0; border-top: 1px solid #252b38; width: 100%; margin: 0; }
 .option-chip.selected { background: #1d3129; border-color: #3ca374; color: #d8f7e8; }
 .option-tag { font-size: 11px; opacity: 0.85; flex-shrink: 0; }
 .audit-box { margin-top: 8px; padding-top: 10px; border-top: 1px solid #252b38; display: flex; flex-direction: column; gap: 6px; }
-.audit-stats { display: flex; flex-direction: column; gap: 6px; padding: 8px; background: #11151e; border: 1px solid #242b3b; border-radius: 6px; }
-.audit-stat-row { display: flex; flex-direction: column; gap: 3px; font-size: 11px; color: #c7d0e0; }
-.audit-stat-label { display: flex; justify-content: space-between; }
-.audit-stat-track { height: 6px; border-radius: 999px; background: #1d2433; overflow: hidden; }
-.audit-stat-fill { height: 100%; background: #4f7cff; border-radius: 999px; transition: width 0.2s ease; }
 .audit-item { background: #141821; border: 1px solid #242b3b; border-radius: 6px; padding: 6px 8px; font-size: 12px; }
 .audit-meta { font-size: 11px; color: #8c96ab; margin-bottom: 2px; }
 .drop-zone { border: 1px dashed #39445c; border-radius: 8px; padding: 8px; text-align: center; font-size: 12px; color: #9aa4b8; background: #131722; display: flex; flex-direction: column; gap: 6px; }
