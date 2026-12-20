@@ -11,7 +11,7 @@ interface ChatComposerProps {
   onPromptChange: (val: string) => void
   onModeChange: (mode: 'auto' | 'mini' | 'gemini') => void
   onSend: () => void
-  onSelectOption: (messageId: string, option: string) => void
+  onSelectOption: (messageId: string, option: string, choiceIndex?: number) => void
   onInsertToChapter: (text: string) => void
   onClearHistory: () => void
 }
@@ -55,7 +55,7 @@ export function ChatComposer({
               </button>
             </div>
           </div>
-          <div className="chat-list" style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+          <div className="chat-list">
             {messages.length === 0 ? (
               <div className="empty-hint">Chưa có lịch sử trò chuyện.</div>
             ) : (
@@ -74,19 +74,27 @@ export function ChatComposer({
                     )}
                   </div>
                   <div className="chat-body">{m.content}</div>
+                  {m.receipts && m.receipts.length > 0 && (
+                    <div className="chat-receipts">
+                      {m.receipts.map((r, idx) => (
+                        <div key={idx}>✓ {r}</div>
+                      ))}
+                    </div>
+                  )}
                   {m.options && m.options.length > 0 && (
-                    <div className="choice-list">
-                      {m.options.map((opt) => {
-                        const picked = m.selectedOption === opt
+                    <div className={`choice-list ${m.selectedChoiceIndex !== undefined ? 'has-selection' : ''}`}>
+                      {m.options.map((opt, idx) => {
+                        const picked = m.selectedChoiceIndex === idx || m.selectedOption === opt
+                        const isSelected = picked
                         return (
                           <button
                             key={opt}
                             type="button"
-                            className={`choice-btn ${picked ? 'selected' : ''}`}
-                            onClick={() => onSelectOption(m.id, opt)}
+                            className={`choice-btn ${isSelected ? 'is-selected' : ''}`}
+                            onClick={() => onSelectOption(m.id, opt, idx)}
                           >
                             <span>{opt}</span>
-                            <span className="choice-tag">{picked ? 'Đã chọn' : 'Chọn'}</span>
+                            <span className="choice-tag">{isSelected ? 'Đã chọn' : 'Chọn'}</span>
                           </button>
                         )
                       })}

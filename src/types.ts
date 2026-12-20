@@ -32,7 +32,9 @@ export interface ChatMessage {
   content: string
   options?: string[]
   selectedOption?: string
+  selectedChoiceIndex?: number
   mode: 'auto' | 'mini' | 'gemini'
+  receipts?: string[]
   createdAt: string
 }
 

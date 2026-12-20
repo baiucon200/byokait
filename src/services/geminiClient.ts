@@ -20,8 +20,29 @@ export function setGeminiApiKey(key: string): void {
 
 function buildAuthorGuide(project: StoryProject): string {
   const summary = buildPersonalAiSummary(project.analyticsLog || [])
-  if (!summary || !String(summary).trim()) return ''
-  return `\nGu lựa chọn của tác giả (Trí tuệ cá nhân):\n${summary}`
+  const chatHistory = project.chatHistory || []
+  const confirmedChoices: string[] = []
+
+  for (const msg of chatHistory) {
+    if (msg.options && msg.options.length > 0) {
+      if (msg.selectedChoiceIndex !== undefined && msg.options[msg.selectedChoiceIndex]) {
+        confirmedChoices.push(msg.options[msg.selectedChoiceIndex])
+      } else if (msg.selectedOption) {
+        confirmedChoices.push(msg.selectedOption)
+      }
+    }
+  }
+
+  const parts: string[] = []
+  if (confirmedChoices.length > 0) {
+    parts.push(`Lựa chọn đã chốt từ các lượt trước (bỏ qua nhánh không chọn):\n- ${confirmedChoices.join('\n- ')}`)
+  }
+  if (summary && String(summary).trim()) {
+    parts.push(`Gu lựa chọn của tác giả (Trí tuệ cá nhân):\n${summary}`)
+  }
+
+  if (parts.length === 0) return ''
+  return `\n${parts.join('\n\n')}`
 }
 
 function extractJsonArray(rawText: string): unknown {

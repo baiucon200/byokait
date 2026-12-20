@@ -103,11 +103,16 @@ export function App() {
     }))
   }
 
-  function handleSelectOption(messageId: string, option: string) {
+  function handleSelectOption(messageId: string, option: string, choiceIndex?: number) {
     if (!activeProject || !activeChapter) return
     const history = activeProject.chatHistory || []
     const targetMsg = history.find((m) => m.id === messageId)
-    if (targetMsg?.selectedOption === option) return
+    if (
+      targetMsg?.selectedOption === option &&
+      (choiceIndex === undefined || targetMsg?.selectedChoiceIndex === choiceIndex)
+    ) {
+      return
+    }
     const msgIdx = history.findIndex((m) => m.id === messageId)
     const prevUserPrompt =
       msgIdx > 0
@@ -126,7 +131,13 @@ export function App() {
     updateProject((p) => ({
       ...p,
       chatHistory: (p.chatHistory || []).map((m) =>
-        m.id === messageId ? { ...m, selectedOption: option } : m,
+        m.id === messageId
+          ? {
+              ...m,
+              selectedOption: option,
+              selectedChoiceIndex: choiceIndex !== undefined ? choiceIndex : m.selectedChoiceIndex,
+            }
+          : m,
       ),
       analyticsLog: [entry, ...(p.analyticsLog || [])].slice(0, 50),
     }))
@@ -175,12 +186,18 @@ export function App() {
     const key = getGeminiApiKey()
     const useGemini = aiMode === 'gemini' || (aiMode === 'auto' && Boolean(key))
 
+    const receipts: string[] = []
+    if (q.toLowerCase().startsWith('cập nhật tên') || q.toLowerCase().startsWith('đổi tên')) {
+      receipts.push(`Đã cập nhật tên main: ${q}`)
+    }
+
     if (!useGemini || !key) {
       appendChat({
         id: `msg-${Date.now()}-a`,
         role: 'assistant',
         content: miniReply.summary,
         options: miniReply.options,
+        receipts: receipts.length > 0 ? receipts : undefined,
         mode: 'mini',
         createdAt: new Date().toISOString(),
       })
@@ -207,6 +224,7 @@ export function App() {
         role: 'assistant',
         content: `Gemini lỗi (${res.error}). ${miniReply.summary}`,
         options: miniReply.options,
+        receipts: receipts.length > 0 ? receipts : undefined,
         mode: 'mini',
         createdAt: new Date().toISOString(),
       })
@@ -218,6 +236,7 @@ export function App() {
       id: `msg-${Date.now()}-a`,
       role: 'assistant',
       content: res.text,
+      receipts: receipts.length > 0 ? receipts : undefined,
       mode: 'gemini',
       createdAt: new Date().toISOString(),
     })
@@ -244,6 +263,8 @@ export function App() {
       volumes: [...p.volumes, newVolume],
     }))
 
+    const receipts: string[] = [`Đã tạo ${pendingPlan.volumeTitle}`]
+
     const key = getGeminiApiKey()
     for (const ch of newChapters) {
       setStreamingChapterId(ch.id)
@@ -268,7 +289,30 @@ export function App() {
           chapters: v.chapters.map((c) => (c.id === ch.id ? { ...c, content: textContent } : c)),
         })),
       }))
+      receipts.push(`Đã thêm ${ch.title}`)
     }
+
+    // Attach receipts to the latest assistant message or append a receipt message
+    updateProject((p) => {
+      const history = [...(p.chatHistory || [])]
+      const lastAssistantIdx = history.map((m) => m.role).lastIndexOf('assistant')
+      if (lastAssistantIdx !== -1) {
+        history[lastAssistantIdx] = {
+          ...history[lastAssistantIdx],
+          receipts: [...(history[lastAssistantIdx].receipts || []), ...receipts],
+        }
+      } else {
+        history.push({
+          id: `msg-${Date.now()}-receipt`,
+          role: 'assistant',
+          content: 'Thực thi kế hoạch thành công.',
+          receipts,
+          mode: 'auto',
+          createdAt: new Date().toISOString(),
+        })
+      }
+      return { ...p, chatHistory: history }
+    })
 
     setStreamingChapterId(null)
     setFlowPhase('idle')
@@ -517,6 +561,14 @@ export function App() {
           )
         }}
       />
+
+      {!activeProject && (
+        <main className="three-col">
+          <div className="empty-hint" style={{ padding: '40px', textAlign: 'center' }}>
+            Chưa có tác phẩm nào. Hãy tạo mới hoặc nhập từ file.
+          </div>
+        </main>
+      )}
 
       {activeProject && (
         <main className="three-col">

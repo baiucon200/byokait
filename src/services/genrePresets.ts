@@ -183,6 +183,18 @@ export function buildMiniChatReply(params: {
   const cleanQ = question.trim()
   const tailHint = chapterTail.trim().slice(-90)
 
+  const chatHistory = project.chatHistory || []
+  const confirmedChoices: string[] = []
+  for (const msg of chatHistory) {
+    if (msg.options && msg.options.length > 0) {
+      if (msg.selectedChoiceIndex !== undefined && msg.options[msg.selectedChoiceIndex]) {
+        confirmedChoices.push(msg.options[msg.selectedChoiceIndex])
+      } else if (msg.selectedOption) {
+        confirmedChoices.push(msg.selectedOption)
+      }
+    }
+  }
+
   const prefersFastTwist = recentAudit
     .slice(0, 5)
     .some((e) => /ngược|cao trào|đòn/i.test(e.selectedOption))
@@ -194,9 +206,13 @@ export function buildMiniChatReply(params: {
       )
     : baseOptions
 
+  const contextPart = confirmedChoices.length > 0
+    ? `[Đã chốt các hướng trước: ${confirmedChoices.join('; ')}] `
+    : ''
+
   const draftSnippet = tailHint
-    ? `Nối từ "${tailHint}" — ${cleanQ}: nhân vật giữ nhịp thở đều, ép đối thủ lộ sơ hở trước khi ra đòn.`
-    : `Mở ${chapterTitle} theo hướng "${cleanQ}": đặt nhân vật vào thế bị ép chọn ngay trong 3 câu đầu.`
+    ? `${contextPart}Nối từ "${tailHint}" — ${cleanQ}: nhân vật giữ nhịp thở đều, ép đối thủ lộ sơ hở trước khi ra đòn.`
+    : `${contextPart}Mở ${chapterTitle} theo hướng "${cleanQ}": đặt nhân vật vào thế bị ép chọn ngay trong 3 câu đầu.`
 
   const summary = [
     `[AI mini · ${preset.label}]`,
