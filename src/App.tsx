@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
 import { ChatComposer } from './components/ChatComposer'
 import { SettingsPanel } from './components/SettingsPanel'
+
 import {
-  buildMiniChoicesFromQuestion,
+  buildMiniChatReply,
   GENRE_PRESETS,
 } from './services/genrePresets'
 import {
@@ -132,25 +133,31 @@ export function App() {
       createdAt: new Date().toISOString(),
     })
 
-    const miniChoices = buildMiniChoicesFromQuestion(q)
-    setChoices(miniChoices)
+    const miniReply = buildMiniChatReply({
+      question: q,
+      project: activeProject,
+      chapterTitle: activeChapter.title,
+      chapterTail: activeChapter.content,
+      recentAudit: activeProject.analyticsLog,
+    })
+    setChoices(miniReply.options)
 
     const key = getGeminiApiKey()
-    const useGemini =
-      aiMode === 'gemini' || (aiMode === 'auto' && Boolean(key))
+    const useGemini = aiMode === 'gemini' || (aiMode === 'auto' && Boolean(key))
 
     if (!useGemini || !key) {
       appendChat({
         id: `msg-${Date.now()}-a`,
         role: 'assistant',
-        content: miniChoices.join('\n'),
+        content: miniReply.summary,
+        options: miniReply.options,
         mode: 'mini',
         createdAt: new Date().toISOString(),
       })
       setStatusMsg(
         aiMode === 'gemini' && !key
           ? 'Chưa có Gemini API key — đã trả lời bằng AI mini.'
-          : 'AI mini đã gợi ý lựa chọn.',
+          : 'AI mini đã phản hồi theo thể loại & ngữ cảnh chương.',
       )
       return
     }
@@ -168,7 +175,8 @@ export function App() {
       appendChat({
         id: `msg-${Date.now()}-a`,
         role: 'assistant',
-        content: `Gemini lỗi (${res.error}). Gợi ý AI mini:\n${miniChoices.join('\n')}`,
+        content: `Gemini lỗi (${res.error}). ${miniReply.summary}`,
+        options: miniReply.options,
         mode: 'mini',
         createdAt: new Date().toISOString(),
       })

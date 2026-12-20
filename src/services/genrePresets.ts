@@ -1,4 +1,4 @@
-import type { GenreKey, VolumeNode } from '../types'
+import type { ChoiceAuditEntry, GenreKey, StoryProject, VolumeNode } from '../types'
 
 export interface GenrePreset {
   key: GenreKey
@@ -8,6 +8,12 @@ export interface GenrePreset {
   defaultStyleAnchor: string
   hint: string
   sampleOutline: (title: string) => VolumeNode[]
+}
+
+export interface MiniChatReply {
+  summary: string
+  draftSnippet: string
+  options: string[]
 }
 
 export const GENRE_PRESETS: Record<GenreKey, GenrePreset> = {
@@ -117,4 +123,40 @@ export function buildMiniChoicesFromQuestion(prompt: string): string[] {
     'B. Giấu át chủ bài đến phút cuối (tăng chiều sâu tâm lý).',
     'C. Đổi đồng minh thành biến số bất ngờ.',
   ]
+}
+
+export function buildMiniChatReply(params: {
+  question: string
+  project: StoryProject
+  chapterTitle: string
+  chapterTail: string
+  recentAudit?: ChoiceAuditEntry[]
+}): MiniChatReply {
+  const { question, project, chapterTitle, chapterTail, recentAudit = [] } = params
+  const preset = GENRE_PRESETS[project.genre]
+  const cleanQ = question.trim()
+  const tailHint = chapterTail.trim().slice(-90)
+
+  const prefersFastTwist = recentAudit
+    .slice(0, 5)
+    .some((e) => /ngược|cao trào|đòn/i.test(e.selectedOption))
+
+  const baseOptions = buildMiniChoicesFromQuestion(cleanQ)
+  const options = prefersFastTwist
+    ? [...baseOptions].sort((a, b) =>
+        a.startsWith('A.') ? -1 : b.startsWith('A.') ? 1 : 0,
+      )
+    : baseOptions
+
+  const draftSnippet = tailHint
+    ? `Nối từ "${tailHint}" — ${cleanQ}: nhân vật giữ nhịp thở đều, ép đối thủ lộ sơ hở trước khi ra đòn.`
+    : `Mở ${chapterTitle} theo hướng "${cleanQ}": đặt nhân vật vào thế bị ép chọn ngay trong 3 câu đầu.`
+
+  const summary = [
+    `[AI mini · ${preset.label}]`,
+    `Gợi ý mở đầu: ${draftSnippet}`,
+    'Chọn 1 hướng bên dưới để chèn & ghi nhận xét:',
+  ].join('\n')
+
+  return { summary, draftSnippet, options }
 }
