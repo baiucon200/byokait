@@ -7,6 +7,10 @@ import { TreeSidebar } from './components/TreeSidebar'
 import { ReviewPlanPanel } from './components/ReviewPlanPanel'
 import { ImportPreviewModal } from './components/ImportPreviewModal'
 import {
+  alphaBuildResumePoint,
+  betaExtractCharacterSuggestions,
+} from './services/miniRouter'
+import {
   buildMiniChatReply,
   GENRE_PRESETS,
 } from './services/genrePresets'
@@ -28,6 +32,7 @@ import {
   buildPanelsFromChapter,
   formatStoryboardMarkdown,
 } from './services/storyboardExporter'
+
 import type { ChatMessage, ChoiceAuditEntry, StoryProject } from './types'
 import { parseTextToStructure, type ImportPreview } from './services/fileImporter'
 import './index.css'
@@ -95,6 +100,97 @@ export function App() {
       ),
     )
   }
+  function handleUpdateCharacterSuggestion(suggestionId: string, status: 'applied' | 'dismissed') {
+    if (!activeProject) return
+    const suggestions = activeProject.characterSuggestions || []
+    const target = suggestions.find((s) => s.id === suggestionId)
+    if (!target) return
+
+    let newCharacterAnchor = activeProject.characterAnchor
+    if (status === 'applied') {
+      const snippet = target.anchorSnippet || `${target.name}: ${target.roleHint}`
+      const existingProfiles = activeProject.characterAnchor
+        .split('|')
+        .map((s) => s.trim())
+        .filter(Boolean)
+      
+      const snippetLower = snippet.toLowerCase()
+      const isDuplicate = existingProfiles.some((p) => p.toLowerCase() === snippetLower)
+
+      if (!isDuplicate) {
+        newCharacterAnchor = activeProject.characterAnchor.trim()
+          ? `${activeProject.characterAnchor.trim()} | ${snippet}`
+          : snippet
+      }
+    }
+
+    const updatedSuggestions = suggestions.map((s) =>
+      s.id === suggestionId ? { ...s, status } : s,
+    )
+
+    updateProject((p) => ({
+      ...p,
+      characterAnchor: newCharacterAnchor,
+      characterSuggestions: updatedSuggestions,
+    }))
+  }
+
+  function handleExtractCharacterSuggestions() {
+    if (!activeProject) return
+    const suggestions = betaExtractCharacterSuggestions(activeProject)
+    updateProject((p) => ({
+      ...p,
+      characterSuggestions: suggestions,
+    }))
+  }
+
+  function handleSyncResumePoint(
+    cursorOffset = 0,
+    overrideVolumeId?: string,
+    overrideChapterId?: string,
+  ) {
+    if (!activeProject) return
+    const resumePoint = alphaBuildResumePoint(
+      activeProject,
+      overrideVolumeId ?? activeVolume?.id,
+      overrideChapterId ?? activeChapter?.id,
+      cursorOffset,
+    )
+    updateProject((p) => ({
+      ...p,
+      resumePoint,
+    }))
+  }
+
+  function handleToggleVolumeCollapse(volumeId: string) {
+    if (!activeProject) return
+    const current = activeProject.collapsedVolumeIds || []
+    const next = current.includes(volumeId)
+      ? current.filter((id) => id !== volumeId)
+      : [...current, volumeId]
+    updateProject((p) => ({
+      ...p,
+      collapsedVolumeIds: next,
+    }))
+  }
+
+  function handleResumeLastPoint() {
+    if (!activeProject?.resumePoint?.chapterId) return
+    const targetChId = activeProject.resumePoint.chapterId
+    setActiveChapterId(targetChId)
+    // Also find volume for targetChId if needed
+    let targetVolId: string | undefined
+    for (const v of activeProject.volumes) {
+      if (v.chapters.some((c) => c.id === targetChId)) {
+        targetVolId = v.id
+        break
+      }
+    }
+    handleSyncResumePoint(0, targetVolId, targetChId)
+    setStatusMsg('Đã nhảy đến điểm tiếp tục từ lần trước.')
+  }
+
+
 
   function appendChat(msg: ChatMessage) {
     updateProject((p) => ({
@@ -397,6 +493,7 @@ export function App() {
       ],
     }))
     setActiveChapterId(chId)
+    handleSyncResumePoint(0, volId, chId)
   }
 
   function handleAddChapter(volumeId: string) {
@@ -418,6 +515,7 @@ export function App() {
       ),
     }))
     setActiveChapterId(chId)
+    handleSyncResumePoint(0, volumeId, chId)
   }
 
   function handleChapterContentChange(content: string) {
@@ -581,9 +679,22 @@ export function App() {
             leftTab={leftTab}
             chapterNote={activeChapter ? prefs.chapterNotes?.[activeChapter.id] || '' : ''}
             busy={busy}
+            collapsedVolumeIds={activeProject.collapsedVolumeIds || []}
+            onToggleVolumeCollapse={handleToggleVolumeCollapse}
+            onResumeLastPoint={handleResumeLastPoint}
             onGenreChange={(genre) => updateProject((p) => ({ ...p, genre }))}
             onSelectTab={setLeftTab}
-            onSelectChapter={setActiveChapterId}
+            onSelectChapter={(chId) => {
+              setActiveChapterId(chId)
+              let targetVolId: string | undefined
+              for (const v of activeProject.volumes) {
+                if (v.chapters.some((c) => c.id === chId)) {
+                  targetVolId = v.id
+                  break
+                }
+              }
+              handleSyncResumePoint(0, targetVolId, chId)
+            }}
             onAddVolume={handleAddVolume}
             onAddChapter={handleAddChapter}
             onAutoOutline={() => void handleAutoOutline()}
@@ -663,13 +774,25 @@ export function App() {
           </section>
 
           <aside className="col-ai">
+            <div style={{ marginBottom: '10px' }}>
+              <button
+                type="button"
+                className="action-btn"
+                style={{ width: '100%', padding: '8px', background: 'var(--accent-color, #4f46e5)', color: '#fff', border: 'none', borderRadius: '6px', cursor: 'pointer', fontWeight: 600 }}
+                onClick={handleExtractCharacterSuggestions}
+              >
+                Trích gợi ý nhân vật
+              </button>
+            </div>
             <CharacterPanel
               styleAnchor={activeProject.styleAnchor}
               characterAnchor={activeProject.characterAnchor}
               auditCount={(activeProject.analyticsLog || []).length}
+              characterSuggestions={activeProject.characterSuggestions || []}
               onStyleAnchorChange={(val) => updateProject((p) => ({ ...p, styleAnchor: val }))}
               onCharacterAnchorChange={(val) => updateProject((p) => ({ ...p, characterAnchor: val }))}
               onOpenPersonalAi={() => setSettingsOpen(true)}
+              onUpdateSuggestionStatus={handleUpdateCharacterSuggestion}
             />
 
             <div className="choices">

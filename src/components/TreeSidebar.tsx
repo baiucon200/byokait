@@ -10,6 +10,9 @@ interface TreeSidebarProps {
   leftTab: 'structure' | 'notes'
   chapterNote: string
   busy: boolean
+  collapsedVolumeIds?: string[]
+  onToggleVolumeCollapse?: (volumeId: string) => void
+  onResumeLastPoint?: () => void
   onGenreChange: (genre: GenreKey) => void
   onSelectTab: (tab: 'structure' | 'notes') => void
   onSelectChapter: (chapterId: string) => void
@@ -29,6 +32,9 @@ export function TreeSidebar({
   leftTab,
   chapterNote,
   busy,
+  collapsedVolumeIds = [],
+  onToggleVolumeCollapse,
+  onResumeLastPoint,
   onGenreChange,
   onSelectTab,
   onSelectChapter,
@@ -82,6 +88,48 @@ export function TreeSidebar({
 
       {leftTab === 'structure' ? (
         <>
+          {project.resumePoint?.chapterId && (
+            <div
+              style={{
+                fontSize: '12px',
+                marginBottom: '8px',
+                padding: '8px',
+                background: 'rgba(79, 70, 229, 0.15)',
+                border: '1px solid rgba(79, 70, 229, 0.3)',
+                borderRadius: '6px',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '6px',
+              }}
+            >
+              <div style={{ fontWeight: 600, color: 'var(--accent-color, #818cf8)' }}>
+                ⭐ Tiếp tục từ hôm qua
+              </div>
+              <div style={{ opacity: 0.9, fontSize: '11px', lineHeight: 1.4 }}>
+                {project.resumePoint.nextAction || project.resumePoint.summary || 'Quay lại chương đang viết dở'}
+              </div>
+              {onResumeLastPoint && (
+                <button
+                  type="button"
+                  onClick={onResumeLastPoint}
+                  style={{
+                    alignSelf: 'flex-start',
+                    padding: '4px 8px',
+                    background: 'var(--accent-color, #4f46e5)',
+                    color: '#fff',
+                    border: 'none',
+                    borderRadius: '4px',
+                    fontSize: '11px',
+                    cursor: 'pointer',
+                    fontWeight: 500,
+                  }}
+                >
+                  Viết tiếp ngay
+                </button>
+              )}
+            </div>
+          )}
+
           <div
             style={{
               fontSize: '12px',
@@ -120,10 +168,17 @@ export function TreeSidebar({
           <div className="tree-list">
             {project.volumes.map((vol) => {
               const hasActive = vol.chapters.some((c) => c.id === activeChapterId)
+              const isCollapsed = collapsedVolumeIds.includes(vol.id) && !hasActive
               return (
                 <div key={vol.id} className={`vol-block ${hasActive ? 'has-active' : ''}`}>
                   <div className="vol-row">
-                    <span>{vol.title}</span>
+                    <span
+                      style={{ cursor: 'pointer', flex: 1, display: 'flex', alignItems: 'center', gap: '4px' }}
+                      onClick={() => onToggleVolumeCollapse?.(vol.id)}
+                    >
+                      <span style={{ fontSize: '10px', opacity: 0.7 }}>{isCollapsed ? '▶' : '▼'}</span>
+                      {vol.title}
+                    </span>
                     <button
                       type="button"
                       disabled={busy}
@@ -132,7 +187,7 @@ export function TreeSidebar({
                       +
                     </button>
                   </div>
-                  {vol.chapters.map((ch) => {
+                  {!isCollapsed && vol.chapters.map((ch) => {
                     const isStreaming = streamingChapterId === ch.id
                     return (
                       <button
