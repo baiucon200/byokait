@@ -48,6 +48,9 @@ export interface StoryProject {
   volumes: VolumeNode[]
   chatHistory?: ChatMessage[]
   analyticsLog?: ChoiceAuditEntry[]
+  resumePoint?: ResumePoint
+  collapsedVolumeIds?: string[]
+  characterSuggestions?: CharacterSuggestion[]
   updatedAt: string
 }
 
@@ -67,4 +70,28 @@ export interface ComicPanel {
   sceneVi: string
   imagePromptEn: string
   dialogue: string
+}
+export interface ResumePoint {
+  volumeId?: string
+  chapterId?: string
+  cursorOffset?: number
+  summary?: string
+  nextAction?: string
+  updatedAt: string
+}
+
+export interface CharacterSuggestion {
+  id: string
+  name: string
+  roleHint: string
+  anchorSnippet: string
+  mentions: number
+  isAiSuggestedName?: boolean
+  status: 'pending' | 'applied' | 'dismissed'
+}
+
+export interface StoryProjectExtFields {
+  resumePoint?: ResumePoint
+  collapsedVolumeIds?: string[]
+  characterSuggestions?: CharacterSuggestion[]
 }

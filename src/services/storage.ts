@@ -51,6 +51,9 @@ export function loadProjects(): StoryProject[] {
       ...p,
       chatHistory: Array.isArray(p.chatHistory) ? p.chatHistory : [],
       analyticsLog: Array.isArray(p.analyticsLog) ? p.analyticsLog : [],
+      collapsedVolumeIds: Array.isArray(p.collapsedVolumeIds) ? p.collapsedVolumeIds : [],
+      characterSuggestions: Array.isArray(p.characterSuggestions) ? p.characterSuggestions : [],
+      resumePoint: p.resumePoint,
     }))
   } catch {
     return [createSeedProject()]
@@ -107,18 +110,21 @@ export function importBackupJson(
     const normalized: StoryProject[] = data.projects.map((p, idx) => {
       const genre: GenreKey =
         p.genre && p.genre in GENRE_PRESETS ? p.genre : 'kich_ban_drama'
-      return {
-        id: p.id || `proj-${Date.now()}-${idx}`,
-        title: p.title || `Tác phẩm ${idx + 1}`,
-        genre,
-        premise: p.premise || '',
-        styleAnchor: p.styleAnchor || GENRE_PRESETS[genre].defaultStyleAnchor,
-        characterAnchor: p.characterAnchor || '',
-        volumes: Array.isArray(p.volumes) ? p.volumes : [],
-        chatHistory: Array.isArray(p.chatHistory) ? p.chatHistory : [],
-        analyticsLog: Array.isArray(p.analyticsLog) ? p.analyticsLog : [],
-        updatedAt: p.updatedAt || new Date().toISOString(),
-      }
+        return {
+          id: p.id || `proj-${Date.now()}-${idx}`,
+          title: p.title || `Tác phẩm ${idx + 1}`,
+          genre,
+          premise: p.premise || '',
+          styleAnchor: p.styleAnchor || GENRE_PRESETS[genre].defaultStyleAnchor,
+          characterAnchor: p.characterAnchor || '',
+          volumes: Array.isArray(p.volumes) ? p.volumes : [],
+          chatHistory: Array.isArray(p.chatHistory) ? p.chatHistory : [],
+          analyticsLog: Array.isArray(p.analyticsLog) ? p.analyticsLog : [],
+          collapsedVolumeIds: Array.isArray(p.collapsedVolumeIds) ? p.collapsedVolumeIds : [],
+          characterSuggestions: Array.isArray(p.characterSuggestions) ? p.characterSuggestions : [],
+          resumePoint: p.resumePoint,
+          updatedAt: p.updatedAt || new Date().toISOString(),
+        }
     })
     return {
       ok: true,

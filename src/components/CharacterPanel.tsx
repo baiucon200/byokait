@@ -1,21 +1,26 @@
 import { useState } from 'react'
+import type { CharacterSuggestion } from '../types'
 
 interface CharacterPanelProps {
   styleAnchor: string
   characterAnchor: string
   auditCount: number
+  characterSuggestions?: CharacterSuggestion[]
   onStyleAnchorChange: (val: string) => void
   onCharacterAnchorChange: (val: string) => void
   onOpenPersonalAi: () => void
+  onUpdateSuggestionStatus?: (id: string, status: 'applied' | 'dismissed') => void
 }
 
 export function CharacterPanel({
   styleAnchor,
   characterAnchor,
   auditCount,
+  characterSuggestions = [],
   onStyleAnchorChange,
   onCharacterAnchorChange,
   onOpenPersonalAi,
+  onUpdateSuggestionStatus,
 }: CharacterPanelProps) {
   const [draftName, setDraftName] = useState('')
   const [draftTrait, setDraftTrait] = useState('')
@@ -37,6 +42,17 @@ export function CharacterPanel({
     .split('|')
     .map((s) => s.trim())
     .filter(Boolean)
+
+  const pendingSuggestions = characterSuggestions.filter((s) => s.status === 'pending')
+
+  function handleApplySuggestion(s: CharacterSuggestion) {
+    const snippet = s.anchorSnippet || `${s.name}: ${s.roleHint}`
+    const next = characterAnchor.trim()
+      ? `${characterAnchor.trim()} | ${snippet}`
+      : snippet
+    onCharacterAnchorChange(next)
+    onUpdateSuggestionStatus?.(s.id, 'applied')
+  }
 
   return (
     <aside className="right-panel">
@@ -62,6 +78,39 @@ export function CharacterPanel({
           + Thêm hồ sơ
         </button>
       </div>
+
+      {pendingSuggestions.length > 0 && (
+        <div className="char-suggestions-box" style={{ marginBottom: '12px', padding: '8px', background: 'rgba(255,255,255,0.03)', borderRadius: '6px', border: '1px dashed var(--border-color, #333)' }}>
+          <div style={{ fontSize: '12px', fontWeight: 600, marginBottom: '6px', opacity: 0.85 }}>
+            Gợi ý từ bản thảo ({pendingSuggestions.length})
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+            {pendingSuggestions.map((s) => (
+              <div key={s.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', fontSize: '12px', background: 'rgba(0,0,0,0.2)', padding: '6px 8px', borderRadius: '4px' }}>
+                <div style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={`${s.name} (${s.mentions} lần nhắc)`}>
+                  <strong>{s.name}</strong> <span style={{ opacity: 0.6 }}>({s.mentions}x)</span>
+                </div>
+                <div style={{ display: 'flex', gap: '4px', flexShrink: 0 }}>
+                  <button
+                    type="button"
+                    onClick={() => handleApplySuggestion(s)}
+                    style={{ fontSize: '11px', padding: '2px 6px', background: 'var(--accent-color, #4f46e5)', color: '#fff', border: 'none', borderRadius: '3px', cursor: 'pointer' }}
+                  >
+                    Áp dụng
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onUpdateSuggestionStatus?.(s.id, 'dismissed')}
+                    style={{ fontSize: '11px', padding: '2px 6px', background: 'transparent', color: 'inherit', border: '1px solid currentColor', borderRadius: '3px', cursor: 'pointer', opacity: 0.7 }}
+                  >
+                    Bỏ qua
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {profiles.length > 0 && (
         <div className="char-list">
