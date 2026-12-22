@@ -43,7 +43,14 @@ export function CharacterPanel({
     .map((s) => s.trim())
     .filter(Boolean)
 
-  const pendingSuggestions = characterSuggestions.filter((s) => s.status === 'pending')
+  const pendingSuggestions = characterSuggestions
+    .filter((s) => {
+      if (s.status !== 'pending') return false
+      const clean = s.name.trim()
+      // Bỏ mảnh rác < 3 ký tự hoặc chỉ gồm dấu câu/số
+      return clean.length >= 3 && /[a-zA-ZÀ-ỹ]/.test(clean)
+    })
+    .slice(0, 3)
 
   function handleApplySuggestion(s: CharacterSuggestion) {
     const snippet = s.anchorSnippet || `${s.name}: ${s.roleHint}`
