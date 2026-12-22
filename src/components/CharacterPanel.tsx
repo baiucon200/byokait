@@ -56,10 +56,10 @@ export function CharacterPanel({
 
   return (
     <aside className="right-panel">
-      <div className="col-head">
-        <strong>Hồ sơ nhân vật</strong>
-        <button type="button" className="text-btn" onClick={onOpenPersonalAi}>
-          Trí tuệ ({auditCount})
+      <div className="col-head" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', minWidth: 0, flexWrap: 'nowrap' }}>
+        <strong style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>Hồ sơ nhân vật</strong>
+        <button type="button" className="text-btn char-extract-btn" onClick={onOpenPersonalAi}>
+          Trích gợi ý nhân vật ({auditCount})
         </button>
       </div>
 
