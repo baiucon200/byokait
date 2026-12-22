@@ -9,7 +9,14 @@ button:hover { border-color: #6c8cff; }
 .three-col { display: grid; grid-template-columns: 260px 1fr 310px; flex: 1; min-height: 0; }
 .col-tree, .col-ai { padding: 12px; border-right: 1px solid #252b38; overflow: auto; display: flex; flex-direction: column; gap: 10px; }
 .col-ai { border-right: 0; border-left: 1px solid #252b38; }
-.col-head { display: flex; justify-content: space-between; align-items: center; }
+.col-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex-wrap: nowrap;
+}
 .full-btn { width: 100%; }
 .vol-block { margin-top: 8px; }
 .vol-row { display: flex; justify-content: space-between; font-size: 13px; color: #9aa4b8; }
@@ -146,6 +153,14 @@ hr { border: 0; border-top: 1px solid #252b38; width: 100%; margin: 0; }
   font-size: 12px;
   color: #8ab4f8;
 }
+.right-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  overflow: hidden;
+  padding: 12px;
+}
 .pill-composer { display: flex; align-items: center; gap: 8px; width: 100%; background: #1c202a; border: 1px solid #30374a; border-radius: 999px; padding: 6px 8px 6px 10px; }
 .pill-icon-btn { width: 32px; height: 32px; border-radius: 50%; border: 0; background: transparent; color: #c7d0e0; font-size: 20px; display: grid; place-items: center; padding: 0; }
 .pill-icon-btn:hover { background: #2a3040; }
@@ -164,4 +179,15 @@ hr { border: 0; border-top: 1px solid #252b38; width: 100%; margin: 0; }
 .drop-zone.active { border-color: #6c8cff; background: #192238; color: #dce6ff; }
 .import-warn { font-size: 12px; color: #f6c177; background: #2b2214; border: 1px solid #6b4f1d; border-radius: 6px; padding: 8px; }
 .import-tree { max-height: 220px; overflow: auto; display: flex; flex-direction: column; gap: 6px; font-size: 12px; }
-.char-extract-btn { white-space: nowrap; flex-shrink: 0; overflow: hidden; text-overflow: ellipsis; }
+.char-extract-btn {
+  white-space: nowrap;
+  flex-shrink: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 62%;
+}
+.char-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
