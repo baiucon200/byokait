@@ -108,7 +108,7 @@ export function CharacterPanel({
                 </div>
               </div>
             ))}
-          </div>
+</div>
         </div>
       )}
 
