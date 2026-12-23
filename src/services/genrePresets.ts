@@ -181,7 +181,51 @@ export function buildMiniChatReply(params: {
   const { question, project, chapterTitle, chapterTail, recentAudit = [] } = params
   const preset = GENRE_PRESETS[project.genre]
   const cleanQ = question.trim()
-  const tailHint = chapterTail.trim().slice(-90)
+
+  const isGreetingOrShort =
+    cleanQ.length <= 4 ||
+    /^(alo|hi|hello|hey|chào|xin chào|ok|okay|test|ừ|ờ|à|ơi)[!.?]*$/i.test(cleanQ)
+
+  const isAppFeatureQuery =
+    /(tính năng|hoạt động|dùng thế nào|cách dùng|hướng dẫn|byok|api key|ai mini)/i.test(cleanQ)
+
+  if (isAppFeatureQuery) {
+    const summary = [
+      `[AI mini · ${preset.label}]`,
+      'BYOKAIT hỗ trợ các chức năng chính:',
+      '• Soạn thảo và chỉnh sửa chương/cảnh.',
+      '• Phản biện, đẩy cao trào hoặc rút gọn nhịp.',
+      '• Lưu gu lựa chọn Gamma & trích gợi ý nhân vật.',
+      '• Chạy AI mini hoặc BYOK Gemini.',
+    ].join('\n')
+    return { summary, draftSnippet: '', options: [] }
+  }
+
+  if (isGreetingOrShort) {
+    const summary = [
+      `[AI mini · ${preset.label}]`,
+      `Chào bạn! Bạn có thể đặt câu hỏi để AI gợi ý mở đầu cảnh, bấm chip Phản biện/Đẩy cao trào, hoặc hỏi số chương/từ hiện tại của dự án "${project.title}".`,
+    ].join('\n')
+    return { summary, draftSnippet: '', options: [] }
+  }
+
+  // 2. Làm sạch chapterTail tránh dính mẫu "A. ... B. ..." và cắt gọn theo ranh giới từ/dấu câu
+  let rawTail = chapterTail.trim()
+  const optionMatchIndex = rawTail.search(/[A-D]\.\s+/)
+  if (optionMatchIndex !== -1) {
+    rawTail = rawTail.slice(0, optionMatchIndex).trim()
+  }
+  let tailHint = rawTail.slice(-90)
+  if (tailHint.length === rawTail.length) {
+    // Nếu toàn bộ tail ngắn hơn 90 ký tự thì dùng nguyên vẹn
+    // tailHint = tailHint
+  } else {
+    // Cắt từ khoảng trắng hoặc dấu câu đầu tiên từ trái sang trong chuỗi cắt để tránh cắt cụt giữa từ
+    const spaceOrPunctIndex = tailHint.search(/[\s,.;:!?\-—]/)
+    if (spaceOrPunctIndex > 0 && spaceOrPunctIndex < 30) {
+      tailHint = tailHint.slice(spaceOrPunctIndex + 1).trim()
+    }
+  }
 
   const chatHistory = project.chatHistory || []
   const confirmedChoices: string[] = []

@@ -288,6 +288,9 @@ export function App() {
     setStatusMsg('Đã check lựa chọn, chèn vào chương và lưu bản phân tích.')
   }
 
+const APP_FEATURE_QUERY_RE =
+  /(tính năng|hoạt động|dùng thế nào|cách dùng|hướng dẫn|byok|api key|ai mini)/i
+
 const STATUS_QUERY_RE =
   /(tiến độ|tổng số từ|thống kê|tác phẩm có bao nhiêu|tình trạng dự án|bao nhiêu chữ|bao nhiêu từ)/i
 
@@ -350,6 +353,27 @@ function buildProjectStatusReply(project: StoryProject, activeChapterTitle?: str
         createdAt: new Date().toISOString(),
       })
       setStatusMsg('Đã trả lời thông tin trực tiếp từ dữ liệu tác phẩm.')
+      return
+    }
+
+    if (APP_FEATURE_QUERY_RE.test(q)) {
+      setChoices([])
+      appendChat({
+        id: `msg-${Date.now()}-a`,
+        role: 'assistant',
+        content: [
+          '[Hướng dẫn tính năng BYOKAIT]',
+          'BYOKAIT hỗ trợ các chức năng chính:',
+          '1. Soạn thảo và chỉnh sửa chương/cảnh truyện chữ hoặc kịch bản drama.',
+          '2. Phản biện, đẩy cao trào, rút gọn nhịp độ bằng AI mini hoặc BYOK Gemini.',
+          '3. Lưu gu lựa chọn cá nhân hóa qua hệ thống Gamma.',
+          '4. Trích xuất gợi ý nhân vật từ nội dung tác phẩm.',
+          '5. Quản lý cấu trúc tác phẩm theo Quyển/Hồi/Chương/Cảnh và xuất file (Storyboard .md, JSON backup).',
+        ].join('\n'),
+        mode: 'mini',
+        createdAt: new Date().toISOString(),
+      })
+      setStatusMsg('Đã trả lời hướng dẫn tính năng ứng dụng.')
       return
     }
 

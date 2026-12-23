@@ -39,12 +39,37 @@ export function betaExtractCharacterSuggestions(project: StoryProject): Characte
   const existingAnchor = (project.characterAnchor || '').toLowerCase()
   const counts = new Map<string, number>()
 
+  const junkWords = new Set([
+    'chương', 'hồi', 'cảnh', 'nhân vật', 'cao trào', 'phản đòn', 'chủ bài',
+    'giấu át', 'nối từ', 'mở cảnh', 'chọn', 'hướng', 'tính năng', 'tác phẩm',
+    'nội dung', 'ngoại hình', 'vai trò', 'điểm neo', 'tôi', 'bạn', 'anh', 'em',
+    'cô', 'cậu', 'hắn', 'nó', 'chúng', 'ai', 'gì', 'nào', 'khi', 'sau', 'trước',
+    'trong', 'ngoài', 'trên', 'dưới', 'với', 'cho', 'của', 'và', 'hoặc', 'nhưng',
+    'thì', 'là', 'mà', 'để', 'được', 'bị', 'đã', 'đang', 'sẽ', 'này', 'kia',
+    'đó', 'đấy', 'a', 'b', 'c', 'd'
+  ])
+
   for (const vol of project.volumes) {
     for (const chap of vol.chapters) {
-      const matches = (chap.content || '').match(/\b[A-ZÀ-Ỹ][a-zà-ỹ]{1,}(?:\s+[A-ZÀ-Ỹ][a-zà-ỹ]{1,}){0,2}\b/g) || []
+      const text = chap.content || ''
+      const matches = text.match(/\b[A-ZÀ-Ỹ][a-zà-ỹ]{1,}(?:\s+[A-ZÀ-Ỹ][a-zà-ỹ]{1,}){0,2}\b/g) || []
       for (const rawName of matches) {
         const name = rawName.trim()
         if (name.length < 2) continue
+
+        // Kiểm tra dấu câu / ký hiệu lạ
+        if (/[^a-zA-ZÀ-Ỹa-zà-ỹ\s]/.test(name)) continue
+
+        const parts = name.split(/\s+/)
+        if (parts.some((p) => p.length < 2)) continue
+
+        const lowerName = name.toLowerCase()
+        if (junkWords.has(lowerName)) continue
+        if (parts.every((p) => junkWords.has(p.toLowerCase()))) continue
+
+        // Loại bỏ các mẫu lựa chọn / gợi ý hệ thống hoặc mẫu rác
+        if (/^(chương|hồi|cảnh|phần|tập|mùa|đoạn|chùm)\s+\d+/i.test(name)) continue
+
         counts.set(name, (counts.get(name) || 0) + 1)
       }
     }
