@@ -28,7 +28,6 @@ import {
   loadProjects,
   resetAllLocalData,
   savePrefs,
-  saveProjects,
 } from './services/storage'
 import {
   buildPanelsFromChapter,
@@ -38,6 +37,33 @@ import {
 import type { ChatMessage, ChoiceAuditEntry, StoryProject } from './types'
 import { parseTextToStructure, type ImportPreview } from './services/fileImporter'
 import './index.css'
+
+type FlowStateResult = {
+  historyOpen: boolean
+  flowPhase: 'idle' | 'review'
+  pendingPlan: { title: string; volumeTitle: string; chapterTitles: string[] } | null
+}
+
+function loadFlowState(): FlowStateResult {
+  try {
+    const raw = localStorage.getItem('byokait_flow_state_v1')
+    if (raw) {
+      const data = JSON.parse(raw)
+      const hasPlan = Boolean(data.pendingPlan)
+      const flowPhase: 'idle' | 'review' = hasPlan ? 'review' : 'idle'
+      return {
+        historyOpen: Boolean(data.historyOpen),
+        flowPhase,
+        pendingPlan: hasPlan ? data.pendingPlan : null,
+      }
+    }
+  } catch {}
+  return {
+    historyOpen: false,
+    flowPhase: 'idle',
+    pendingPlan: null,
+  }
+}
 
 export function App() {
   const [projects, setProjects] = useState<StoryProject[]>(() => loadProjects())
@@ -54,9 +80,10 @@ export function App() {
   const [aiMode, setAiMode] = useState<'auto' | 'mini' | 'gemini'>('auto')
   const [choices, setChoices] = useState<string[]>([])
   const [leftTab, setLeftTab] = useState<'structure' | 'notes'>('structure')
-  const [historyOpen, setHistoryOpen] = useState(false)
-  const [flowPhase, setFlowPhase] = useState<'idle' | 'review' | 'executing'>('idle')
-  const [pendingPlan, setPendingPlan] = useState<{ title: string; volumeTitle: string; chapterTitles: string[] } | null>(null)
+  const initialFlow = loadFlowState()
+  const [historyOpen, setHistoryOpen] = useState(initialFlow.historyOpen)
+  const [flowPhase, setFlowPhase] = useState<'idle' | 'review' | 'executing'>(initialFlow.flowPhase)
+  const [pendingPlan, setPendingPlan] = useState<{ title: string; volumeTitle: string; chapterTitles: string[] } | null>(initialFlow.pendingPlan)
   const [streamingChapterId, setStreamingChapterId] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [statusMsg, setStatusMsg] = useState('')
@@ -88,8 +115,15 @@ export function App() {
   }, [activeProject, activeChapter])
 
   useEffect(() => {
-    saveProjects(projects)
-  }, [projects])
+    try {
+      const stateObj = {
+        historyOpen,
+        flowPhase: flowPhase === 'executing' ? 'idle' : flowPhase,
+        pendingPlan,
+      }
+      localStorage.setItem('byokait_flow_state_v1', JSON.stringify(stateObj))
+    } catch {}
+  }, [historyOpen, flowPhase, pendingPlan])
 
   useEffect(() => {
     const next = { ...prefs, activeProjectId: activeProject?.id || null }
