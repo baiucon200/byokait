@@ -22,8 +22,8 @@ import {
   getGeminiApiKey,
 } from './services/geminiClient'
 import {
-  exportBackupJson,
-  importBackupJson,
+  exportProjectJson,
+  importProjectJson,
   loadPrefs,
   loadProjects,
   resetAllLocalData,
@@ -805,25 +805,33 @@ export function App() {
   }
 
   function handleExportBackup() {
-    const json = exportBackupJson(projects, prefs)
+    if (!activeProject) return
+    const json = exportProjectJson(activeProject)
     const blob = new Blob([json], { type: 'application/json;charset=utf-8' })
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
     const date = new Date().toISOString().slice(0, 10)
+    const slug = activeProject.title
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-|-$/g, '') || 'tac-pham'
     a.href = url
-    a.download = `byokait-backup-${date}.json`
+    a.download = `${slug}-${date}.json`
     a.click()
     URL.revokeObjectURL(url)
+    setStatusMsg('Đã xuất tác phẩm (.json).')
   }
 
   function handleImportBackup(rawJson: string) {
-    const res = importBackupJson(rawJson)
+    const res = importProjectJson(rawJson)
     if (!res.ok) return res
-    setProjects(res.payload.projects)
-    setPrefs(res.payload.preferences)
-    const first = res.payload.projects[0]
-    setActiveProjectId(first.id)
-    setActiveChapterId(first.volumes[0]?.chapters[0]?.id || '')
+    const newProj = res.project
+    setProjects((prev) => [newProj, ...prev])
+    setActiveProjectId(newProj.id)
+    setActiveChapterId(newProj.volumes[0]?.chapters[0]?.id || '')
+    setStatusMsg(`Đã nhập tác phẩm "${newProj.title}" thành công.`)
     return { ok: true }
   }
 

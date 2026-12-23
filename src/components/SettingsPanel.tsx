@@ -54,6 +54,9 @@ export function SettingsPanel({
       const res = onImportBackup(String(reader.result || ''))
       setStatus(res.ok ? 'Đã khôi phục bản sao lưu JSON.' : res.error || 'Lỗi nhập file.')
     }
+    reader.onerror = () => {
+      setStatus('Lỗi đọc file.')
+    }
     reader.readAsText(file)
     e.target.value = ''
   }
