@@ -729,7 +729,6 @@ export function App() {
         <main className="three-col">
           <TreeSidebar
             project={activeProject}
-            activeVolume={activeVolume}
             activeChapterId={activeChapter?.id}
             activeChapterTitle={activeChapter?.title}
             streamingChapterId={streamingChapterId}

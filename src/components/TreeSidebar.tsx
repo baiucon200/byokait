@@ -1,9 +1,8 @@
 import { GENRE_PRESETS } from '../services/genrePresets'
-import type { GenreKey, StoryProject, VolumeNode } from '../types'
+import type { GenreKey, StoryProject } from '../types'
 
 interface TreeSidebarProps {
   project: StoryProject
-  activeVolume?: VolumeNode
   activeChapterId?: string
   activeChapterTitle?: string
   streamingChapterId: string | null
@@ -25,7 +24,6 @@ interface TreeSidebarProps {
 
 export function TreeSidebar({
   project,
-  activeVolume,
   activeChapterId,
   activeChapterTitle,
   streamingChapterId,
@@ -131,20 +129,6 @@ export function TreeSidebar({
             </div>
           )}
 
-          <div
-            style={{
-              fontSize: '12px',
-              marginBottom: '8px',
-              padding: '6px',
-              background: 'rgba(255,255,255,0.05)',
-              borderRadius: '4px',
-              wordBreak: 'break-word',
-            }}
-          >
-            <strong>{project.title}</strong> → <strong>{activeVolume?.title || ''}</strong> →{' '}
-            <strong>{activeChapterTitle || ''}</strong>
-          </div>
-
           <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', marginBottom: '8px' }}>
             <button
               type="button"
@@ -189,19 +173,21 @@ export function TreeSidebar({
                       + Thêm chương
                     </button>
                   </div>
-                  {!isCollapsed && vol.chapters.map((ch) => {
-                    const isStreaming = streamingChapterId === ch.id
-                    return (
-                      <button
-                        key={ch.id}
-                        type="button"
-                        className={`ch-item ${activeChapterId === ch.id ? 'active' : ''} ${isStreaming ? 'streaming' : ''}`}
-                        onClick={() => onSelectChapter(ch.id)}
-                      >
-                        {ch.title} {isStreaming && '⏳'}
-                      </button>
-                    )
-                  })}
+                  <div className="vol-chapters">
+                    {!isCollapsed && vol.chapters.map((ch) => {
+                      const isStreaming = streamingChapterId === ch.id
+                      return (
+                        <button
+                          key={ch.id}
+                          type="button"
+                          className={`ch-item ${activeChapterId === ch.id ? 'active' : ''} ${isStreaming ? 'streaming' : ''}`}
+                          onClick={() => onSelectChapter(ch.id)}
+                        >
+                          {ch.title} {isStreaming && '⏳'}
+                        </button>
+                      )
+                    })}
+                  </div>
                 </div>
               )
             })}
