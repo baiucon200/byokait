@@ -862,12 +862,6 @@ export function App() {
         onImportTextFile={(f) => void handleFileImport(f)}
         onExportStoryboard={handleExportStoryboard}
         onOpenSettings={() => setSettingsOpen(true)}
-        onCritiqueScene={() => {
-          if (!activeChapter) return
-          void handleSendPrompt(
-            `Phản biện cảnh "${activeChapter.title}": kiểm tra lỗ hổng logic, tính nhất quán của nhân vật và gợi ý cải thiện nhịp cảnh.`,
-          )
-        }}
       />
 
       {!activeProject && (
@@ -972,10 +966,15 @@ export function App() {
               busy={busy}
               enterToSend={prefs.enterToSend}
               historyOpen={historyOpen}
+              activeChapterTitle={activeChapter?.title}
               onToggleHistory={() => setHistoryOpen((v) => !v)}
               onPromptChange={setPromptInput}
               onModeChange={setAiMode}
               onSend={() => void handleSendPrompt()}
+              onSendPromptText={(text) => {
+                if (busy) return
+                void handleSendPrompt(text)
+              }}
               onInsertToChapter={(text) =>
                 handleChapterContentChange(
                   activeChapter?.content

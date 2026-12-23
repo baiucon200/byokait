@@ -11,7 +11,6 @@ interface TopHeaderProps {
   onImportTextFile: (file: File) => void
   onExportStoryboard: () => void
   onOpenSettings: () => void
-  onCritiqueScene?: () => void
 }
 
 export function TopHeader({
@@ -24,7 +23,6 @@ export function TopHeader({
   onImportTextFile,
   onExportStoryboard,
   onOpenSettings,
-  onCritiqueScene,
 }: TopHeaderProps) {
   const fileInputRef = useRef<HTMLInputElement>(null)
 
@@ -69,11 +67,6 @@ export function TopHeader({
             e.target.value = ''
           }}
         />
-        {onCritiqueScene && (
-          <button type="button" onClick={onCritiqueScene}>
-            Phản biện
-          </button>
-        )}
         <button type="button" onClick={onExportStoryboard}>
           Storyboard (.md)
         </button>

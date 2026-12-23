@@ -269,8 +269,28 @@ hr { border: 0; border-top: 1px solid #252b38; width: 100%; margin: 0; }
   text-overflow: ellipsis;
   max-width: 62%;
 }
-.char-list {
+.prompt-chips {
   display: flex;
-  flex-direction: column;
-  gap: 10px;
+  gap: 6px;
+  margin-bottom: 8px;
+  flex-wrap: wrap;
+}
+.prompt-chip {
+  background: #181c26;
+  border: 1px solid #2b3242;
+  border-radius: 6px;
+  padding: 4px 8px;
+  font-size: 11px;
+  color: #c7d0e0;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+.prompt-chip:hover:not(:disabled) {
+  border-color: #6c8cff;
+  color: #8ab4f8;
+  background: rgba(108, 140, 255, 0.08);
+}
+.prompt-chip:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
 }

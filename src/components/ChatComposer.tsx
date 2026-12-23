@@ -1,6 +1,8 @@
 import type { ChatMessage } from '../types'
 
 interface ChatComposerProps {
+  activeChapterTitle?: string
+  onSendPromptText?: (text: string) => void
   messages: ChatMessage[]
   promptInput: string
   aiMode: 'auto' | 'mini' | 'gemini'
@@ -17,6 +19,8 @@ interface ChatComposerProps {
 }
 
 export function ChatComposer({
+  activeChapterTitle,
+  onSendPromptText,
   messages,
   promptInput,
   aiMode,
@@ -106,6 +110,58 @@ export function ChatComposer({
           </div>
         </div>
       )}
+
+      <div className="prompt-chips">
+        <button
+          type="button"
+          className="prompt-chip"
+          disabled={!activeChapterTitle || busy}
+          onClick={() => {
+            if (!activeChapterTitle || busy) return
+            const critiquePrompt = `Phản biện cảnh "${activeChapterTitle}": kiểm tra lỗ hổng logic, tính nhất quán của nhân vật và gợi ý cải thiện nhịp cảnh.`
+            if (onSendPromptText) {
+              onSendPromptText(critiquePrompt)
+            } else {
+              onPromptChange(critiquePrompt)
+            }
+          }}
+        >
+          Phản biện cảnh
+        </button>
+        <button
+          type="button"
+          className="prompt-chip"
+          disabled={busy}
+          onClick={() => {
+            if (busy) return
+            const pText = 'Đẩy cao trào cho cảnh hiện tại: tăng tính căng thẳng, xung đột và cảm xúc kịch tính.'
+            if (onSendPromptText) {
+              onSendPromptText(pText)
+            } else {
+              onPromptChange(pText)
+            }
+          }}
+        >
+          Đẩy cao trào
+        </button>
+        <button
+          type="button"
+          className="prompt-chip"
+          disabled={busy}
+          onClick={() => {
+            if (busy) return
+            const pText = 'Rút gọn nhịp cảnh hiện tại: lược bỏ phần rườm rà, làm sắc nét hành động và chuyển ý.'
+            if (onSendPromptText) {
+              onSendPromptText(pText)
+            } else {
+              onPromptChange(pText)
+            }
+          }}
+        >
+          Rút gọn nhịp
+        </button>
+      </div>
+
 
       <div className="pill-composer">
         <button
