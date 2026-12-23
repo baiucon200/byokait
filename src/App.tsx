@@ -288,6 +288,39 @@ export function App() {
     setStatusMsg('Đã check lựa chọn, chèn vào chương và lưu bản phân tích.')
   }
 
+const STATUS_QUERY_RE =
+  /(tiến độ|tổng số từ|thống kê|tác phẩm có bao nhiêu|tình trạng dự án|bao nhiêu chữ|bao nhiêu từ)/i
+
+function buildProjectStatusReply(project: StoryProject, activeChapterTitle?: string): string {
+  const volumes = project.volumes || []
+  const totalVolumes = volumes.length
+  let totalChapters = 0
+  let totalWords = 0
+
+  for (const v of volumes) {
+    const chapters = v.chapters || []
+    totalChapters += chapters.length
+    for (const c of chapters) {
+      const text = (c.content || '').trim()
+      if (text) {
+        totalWords += text.split(/\s+/).length
+      }
+    }
+  }
+
+  const preset = GENRE_PRESETS[project.genre]
+  return [
+    `[Thống kê tác phẩm: ${project.title}]`,
+    `- Thể loại: ${preset?.label || project.genre}`,
+    `- Tổng số ${preset?.volumeLabel || 'Quyển'}: ${totalVolumes}`,
+    `- Tổng số ${preset?.chapterLabel || 'Chương'}: ${totalChapters}`,
+    `- Tổng số từ (ước tính): ${totalWords} từ`,
+    activeChapterTitle ? `- Chương đang mở: ${activeChapterTitle}` : '',
+  ]
+    .filter(Boolean)
+    .join('\n')
+}
+
   async function handleSendPrompt(customPrompt?: string) {
     const promptToSend = customPrompt !== undefined ? customPrompt : promptInput
     if (!activeProject || !activeChapter || !promptToSend.trim()) return
@@ -307,6 +340,19 @@ export function App() {
       mode: aiMode,
       createdAt: new Date().toISOString(),
     })
+    if (STATUS_QUERY_RE.test(q)) {
+      setChoices([])
+      appendChat({
+        id: `msg-${Date.now()}-a`,
+        role: 'assistant',
+        content: buildProjectStatusReply(activeProject, activeChapter.title),
+        mode: 'mini',
+        createdAt: new Date().toISOString(),
+      })
+      setStatusMsg('Đã trả lời thông tin trực tiếp từ dữ liệu tác phẩm.')
+      return
+    }
+
 
     if (flagged) {
       setChoices([])
@@ -361,7 +407,7 @@ export function App() {
         createdAt: new Date().toISOString(),
       })
       setStatusMsg(
-        aiMode === 'gemini' && !key
+        !key && (aiMode === 'gemini' || aiMode === 'auto')
           ? 'Chưa có Gemini API key — đã trả lời bằng AI mini.'
           : 'AI mini đã phản hồi theo thể loại & ngữ cảnh chương.',
       )
