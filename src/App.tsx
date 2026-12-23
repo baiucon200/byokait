@@ -205,14 +205,16 @@ export function App() {
 
   function handleToggleVolumeCollapse(volumeId: string) {
     if (!activeProject) return
-    const current = activeProject.collapsedVolumeIds || []
-    const next = current.includes(volumeId)
-      ? current.filter((id) => id !== volumeId)
-      : [...current, volumeId]
-    updateProject((p) => ({
-      ...p,
-      collapsedVolumeIds: next,
-    }))
+    updateProject((p) => {
+      const current = p.collapsedVolumeIds || []
+      const next = current.includes(volumeId)
+        ? current.filter((id) => id !== volumeId)
+        : [...current, volumeId]
+      return {
+        ...p,
+        collapsedVolumeIds: next,
+      }
+    })
   }
 
   function handleResumeLastPoint() {
@@ -585,18 +587,41 @@ export function App() {
   function handleDeleteVolume(volumeId: string) {
     if (!activeProject) return
     if (activeProject.volumes.length <= 1) return
-    const remainingVolumes = activeProject.volumes.filter((v) => v.id !== volumeId)
-    updateProject((p) => ({
-      ...p,
-      volumes: remainingVolumes,
-    }))
+
+    updateProject((p) => {
+      const remainingVolumes = p.volumes.filter((v) => v.id !== volumeId)
+      const collapsed = (p.collapsedVolumeIds || []).filter((id) => id !== volumeId)
+
+      let resumePoint = p.resumePoint
+      if (resumePoint && resumePoint.volumeId === volumeId) {
+        const firstVol = remainingVolumes[0]
+        const firstCh = firstVol?.chapters[0]
+        if (firstVol && firstCh) {
+          resumePoint = {
+            ...resumePoint,
+            volumeId: firstVol.id,
+            chapterId: firstCh.id,
+            updatedAt: new Date().toISOString(),
+          }
+        } else {
+          resumePoint = undefined
+        }
+      }
+
+      return {
+        ...p,
+        volumes: remainingVolumes,
+        collapsedVolumeIds: collapsed,
+        resumePoint,
+      }
+    })
 
     // If active chapter was in deleted volume, switch active chapter to first valid chapter
-    const isDeletedVolActive = activeProject.volumes
-      .find((v) => v.id === volumeId)
-      ?.chapters.some((c) => c.id === activeChapterId)
+    const deletedVol = activeProject.volumes.find((v) => v.id === volumeId)
+    const isDeletedVolActive = deletedVol?.chapters.some((c) => c.id === activeChapterId)
 
     if (isDeletedVolActive) {
+      const remainingVolumes = activeProject.volumes.filter((v) => v.id !== volumeId)
       const firstValidCh = remainingVolumes[0]?.chapters[0]
       if (firstValidCh) {
         setActiveChapterId(firstValidCh.id)
@@ -636,19 +661,49 @@ export function App() {
     }
 
     const targetIdx = allChapters.findIndex((item) => item.chapterId === chapterId)
-    const updatedVolumes = activeProject.volumes.map((v) =>
-      v.id === volumeId
-        ? {
-            ...v,
-            chapters: v.chapters.filter((c) => c.id !== chapterId),
-          }
-        : v,
-    )
 
-    updateProject((p) => ({
-      ...p,
-      volumes: updatedVolumes,
-    }))
+    updateProject((p) => {
+      const updatedVolumes = p.volumes.map((v) =>
+        v.id === volumeId
+          ? {
+              ...v,
+              chapters: v.chapters.filter((c) => c.id !== chapterId),
+            }
+          : v,
+      )
+
+      const remainingAllChapters: { volumeId: string; chapterId: string }[] = []
+      for (const v of updatedVolumes) {
+        for (const c of v.chapters) {
+          remainingAllChapters.push({ volumeId: v.id, chapterId: c.id })
+        }
+      }
+
+      let resumePoint = p.resumePoint
+      if (resumePoint && resumePoint.chapterId === chapterId) {
+        const nextItem =
+          remainingAllChapters[targetIdx] ||
+          remainingAllChapters[targetIdx - 1] ||
+          remainingAllChapters[0]
+
+        if (nextItem) {
+          resumePoint = {
+            ...resumePoint,
+            volumeId: nextItem.volumeId,
+            chapterId: nextItem.chapterId,
+            updatedAt: new Date().toISOString(),
+          }
+        } else {
+          resumePoint = undefined
+        }
+      }
+
+      return {
+        ...p,
+        volumes: updatedVolumes,
+        resumePoint,
+      }
+    })
 
     if (activeChapterId === chapterId) {
       const remainingChapters = allChapters.filter((item) => item.chapterId !== chapterId)
