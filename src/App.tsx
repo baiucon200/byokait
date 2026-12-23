@@ -9,6 +9,7 @@ import { ImportPreviewModal } from './components/ImportPreviewModal'
 import {
   alphaBuildResumePoint,
   betaExtractCharacterSuggestions,
+  gammaEvaluateAutoWriteReadiness,
 } from './services/miniRouter'
 import {
   buildMiniChatReply,
@@ -64,6 +65,11 @@ export function App() {
   const activeProject = useMemo(
     () => projects.find((p) => p.id === activeProjectId) || projects[0],
     [projects, activeProjectId],
+  )
+
+  const gammaReadiness = useMemo(
+    () => (activeProject ? gammaEvaluateAutoWriteReadiness(activeProject) : null),
+    [activeProject],
   )
 
   const activeChapter = useMemo(() => {
@@ -733,6 +739,13 @@ export function App() {
                 onChange={(e) => updateProject((p) => ({ ...p, title: e.target.value }))}
                 placeholder="Tên tác phẩm"
               />
+              <span className="muted">
+                {gammaReadiness
+                  ? gammaReadiness.unlocked
+                    ? 'Gamma: Sẵn sàng'
+                    : `Gamma: ${gammaReadiness.auditCount}/10 chốt • ${gammaReadiness.chaptersWithDraft}/2 cảnh`
+                  : ''}
+              </span>
               <span className="muted">{wordCount} từ</span>
             </div>
             <textarea
