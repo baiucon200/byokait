@@ -5,9 +5,12 @@ const API_KEY_STORAGE = 'byokait_gemini_api_key'
 const GEMINI_ENDPOINT =
   'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent'
 
+export type AiTaskMode = 'critique' | 'draft'
+
 export function getGeminiApiKey(): string {
   return localStorage.getItem(API_KEY_STORAGE) || ''
 }
+
 
 export function setGeminiApiKey(key: string): void {
   const trimmed = key.trim()
@@ -21,17 +24,19 @@ export function setGeminiApiKey(key: string): void {
 function buildAuthorGuide(project: StoryProject): string {
   const summary = buildPersonalAiSummary(project.analyticsLog || [])
   const chatHistory = project.chatHistory || []
-  const confirmedChoices: string[] = []
+  const allChoices: string[] = []
 
   for (const msg of chatHistory) {
     if (msg.options && msg.options.length > 0) {
       if (msg.selectedChoiceIndex !== undefined && msg.options[msg.selectedChoiceIndex]) {
-        confirmedChoices.push(msg.options[msg.selectedChoiceIndex])
+        allChoices.push(msg.options[msg.selectedChoiceIndex])
       } else if (msg.selectedOption) {
-        confirmedChoices.push(msg.selectedOption)
+        allChoices.push(msg.selectedOption)
       }
     }
   }
+
+  const confirmedChoices = allChoices.slice(-5)
 
   const parts: string[] = []
   if (confirmedChoices.length > 0) {
@@ -43,6 +48,13 @@ function buildAuthorGuide(project: StoryProject): string {
 
   if (parts.length === 0) return ''
   return `\n${parts.join('\n\n')}`
+}
+
+function getChapterTail(content: string, maxChars = 1200): string {
+  const trimmed = (content || '').trim()
+  if (!trimmed) return '(Chương chưa có nội dung)'
+  if (trimmed.length <= maxChars) return trimmed
+  return `...${trimmed.slice(-maxChars)}`
 }
 
 function extractJsonArray(rawText: string): unknown {
@@ -120,16 +132,54 @@ export async function draftChapterWithGemini(params: {
   project: StoryProject
   chapterTitle: string
   instruction: string
+  chapterContent?: string
+  taskMode?: AiTaskMode
 }): Promise<{ ok: true; text: string } | { ok: false; error: string }> {
-  const { apiKey, project, chapterTitle, instruction } = params
-  const prompt = [
-    `Viết tiếp nội dung cho "${chapterTitle}" của tác phẩm "${project.title}" (${project.genre}).`,
-    `Nhân vật/phong cách: ${project.characterAnchor} | ${project.styleAnchor}.`,
-    `Yêu cầu: ${instruction || 'Viết cảnh có xung đột rõ ràng, cô đọng, tiếng Việt.'}`,
-    buildAuthorGuide(project),
-  ]
+  const {
+    apiKey,
+    project,
+    chapterTitle,
+    instruction,
+    chapterContent = '',
+    taskMode = 'draft',
+  } = params
+
+  const layer1 = [
+    `[Lớp 1 - Luật & neo tác phẩm]`,
+    `- Tên: ${project.title}`,
+    `- Thể loại: ${project.genre}`,
+    `- Tiền đề: ${project.premise || 'Chưa có'}`,
+    `- Neo nhân vật: ${project.characterAnchor || 'Chưa có'}`,
+    `- Neo phong cách: ${project.styleAnchor || 'Chưa có'}`,
+  ].join('\n')
+
+  const layer2 = [
+    `[Lớp 2 - Cảnh đang mở]`,
+    `- Tiêu đề cảnh: ${chapterTitle}`,
+    `- Nội dung đuôi cảnh:\n${getChapterTail(chapterContent, 1200)}`,
+  ].join('\n')
+
+  const layer3 =
+    taskMode === 'critique'
+      ? [
+          `[Lớp 3 - Yêu cầu duy nhất]`,
+          `Phản biện cảnh hiện tại. Không tự viết đè bản thảo dài.`,
+          `Định dạng bắt buộc chính xác:`,
+          `1. [Gạch đầu dòng chỉ ra lỗi logic/nhịp/nhân vật 1]`,
+          `2. [Gạch đầu dòng chỉ ra lỗi logic/nhịp/nhân vật 2]`,
+          `3. [Gạch đầu dòng chỉ ra lỗi logic/nhịp/nhân vật 3]`,
+          `Phương án sửa: [1 dòng ngắn gọn]`,
+          `Yêu cầu thêm từ tác giả: ${instruction || 'Không có'}`,
+        ].join('\n')
+      : [
+          `[Lớp 3 - Yêu cầu duy nhất]`,
+          `Viết/sửa theo yêu cầu, giữ đúng mạch và giọng văn đoạn cuối, cô đọng, tiếng Việt.`,
+          `Yêu cầu: ${instruction || 'Viết cảnh có xung đột rõ ràng, cô đọng, tiếng Việt.'}`,
+        ].join('\n')
+
+  const prompt = [layer1, layer2, layer3, buildAuthorGuide(project)]
     .filter(Boolean)
-    .join('\n')
+    .join('\n\n')
 
   try {
     const res = await fetch(`${GEMINI_ENDPOINT}?key=${encodeURIComponent(apiKey)}`, {

@@ -20,6 +20,7 @@ import {
   draftChapterWithGemini,
   generateOutlineWithGemini,
   getGeminiApiKey,
+  type AiTaskMode,
 } from './services/geminiClient'
 import {
   exportProjectJson,
@@ -326,9 +327,12 @@ export function App() {
       chapterTail: activeChapter.content,
       recentAudit: activeProject.analyticsLog,
     })
+    const isCritique = q.startsWith('Phản biện cảnh')
+    const taskMode: AiTaskMode = isCritique ? 'critique' : 'draft'
+    const isOutlineRequest = /^(lập dàn ý|tạo dàn ý|kế hoạch)/i.test(q)
     setChoices(miniReply.options)
 
-    if (!customPrompt && !q.startsWith('Phản biện cảnh')) {
+    if (!customPrompt && !isCritique && isOutlineRequest) {
       const preset = GENRE_PRESETS[activeProject.genre]
       setPendingPlan({
         title: q,
@@ -370,6 +374,8 @@ export function App() {
       project: activeProject,
       chapterTitle: activeChapter.title,
       instruction: q,
+      chapterContent: activeChapter.content,
+      taskMode,
     })
     setBusy(false)
 
