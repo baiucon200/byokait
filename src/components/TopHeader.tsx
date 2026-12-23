@@ -49,14 +49,14 @@ export function TopHeader({
         </button>
       </div>
       <div className="header-actions">
-        <span className="status-pill">
+        <span className="status-pill" title={busy ? 'Đang xử lý...' : statusMsg || 'Local-first'}>
           {busy ? 'Đang xử lý...' : statusMsg || 'Local-first'}
         </span>
         <button
           type="button"
           onClick={() => fileInputRef.current?.click()}
         >
-          Thêm file (.txt/.md)
+          Thêm file
         </button>
         <input
           ref={fileInputRef}
@@ -75,7 +75,7 @@ export function TopHeader({
           </button>
         )}
         <button type="button" onClick={onExportStoryboard}>
-          Xuất Storyboard (.md)
+          Storyboard (.md)
         </button>
         <button type="button" onClick={onOpenSettings}>
           Cài đặt

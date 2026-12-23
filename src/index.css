@@ -5,6 +5,9 @@ button { cursor: pointer; }
 button:hover { border-color: #6c8cff; }
 .studio-shell { display: flex; flex-direction: column; height: 100vh; }
 .studio-header { display: flex; justify-content: space-between; align-items: center; padding: 10px 14px; border-bottom: 1px solid #252b38; gap: 8px; }
+.studio-header .brand { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.studio-header .header-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.studio-header .status-pill { font-size: 12px; color: #9aa4b8; }
 .brand, .header-actions, .row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .three-col { display: grid; grid-template-columns: 260px 1fr 310px; flex: 1; min-height: 0; }
 .col-tree, .col-ai { padding: 12px; border-right: 1px solid #252b38; overflow: auto; display: flex; flex-direction: column; gap: 10px; }
@@ -24,6 +27,7 @@ button:hover { border-color: #6c8cff; }
 .ch-item.active { background: #1e2638; border-color: #4f6ee8; }
 .col-editor { position: relative; display: flex; flex-direction: column; min-height: 0; overflow: hidden; padding: 14px; gap: 10px; }
 .editor-meta { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.editor-meta > span { white-space: nowrap; font-size: 12px; }
 .title-input { flex: 1; font-size: 18px; font-weight: 600; }
 .editor-area { flex: 1; min-height: 0; padding-bottom: 88px; max-height: none; resize: none; line-height: 1.65; padding: 14px; }
 .storyboard-preview pre { max-height: 160px; overflow: auto; background: #141821; padding: 10px; border-radius: 6px; font-size: 12px; }
