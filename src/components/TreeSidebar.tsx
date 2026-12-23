@@ -51,6 +51,7 @@ export function TreeSidebar({
       <select
         value={project.genre}
         onChange={(e) => onGenreChange(e.target.value as GenreKey)}
+        style={{ width: '100%' }}
       >
         {Object.values(GENRE_PRESETS).map((g) => (
           <option key={g.key} value={g.key}>{g.label}</option>
@@ -113,8 +114,8 @@ export function TreeSidebar({
                   type="button"
                   onClick={onResumeLastPoint}
                   style={{
-                    alignSelf: 'flex-start',
-                    padding: '4px 8px',
+                    width: '100%',
+                    padding: '6px 8px',
                     background: 'var(--accent-color, #4f46e5)',
                     color: '#fff',
                     border: 'none',
@@ -144,13 +145,12 @@ export function TreeSidebar({
             <strong>{activeChapterTitle || ''}</strong>
           </div>
 
-          <div style={{ display: 'flex', gap: '6px', marginBottom: '8px' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', marginBottom: '8px' }}>
             <button
               type="button"
               className="full-btn"
               disabled={busy}
               onClick={onAddVolume}
-              style={{ flex: 1 }}
             >
               + Thêm {preset.volumeLabel}
             </button>
@@ -159,7 +159,6 @@ export function TreeSidebar({
               className="full-btn"
               disabled={busy}
               onClick={onAutoOutline}
-              style={{ flex: 1 }}
             >
               Khung
             </button>
@@ -171,20 +170,23 @@ export function TreeSidebar({
               const isCollapsed = collapsedVolumeIds.includes(vol.id) && !hasActive
               return (
                 <div key={vol.id} className={`vol-block ${hasActive ? 'has-active' : ''}`}>
-                  <div className="vol-row">
-                    <span
-                      style={{ cursor: 'pointer', flex: 1, display: 'flex', alignItems: 'center', gap: '4px' }}
-                      onClick={() => onToggleVolumeCollapse?.(vol.id)}
-                    >
-                      <span style={{ fontSize: '10px', opacity: 0.7 }}>{isCollapsed ? '▶' : '▼'}</span>
-                      {vol.title}
-                    </span>
+                  <div className="vol-row" style={{ flexDirection: 'column', alignItems: 'stretch' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <span
+                        style={{ cursor: 'pointer', flex: 1, display: 'flex', alignItems: 'center', gap: '4px' }}
+                        onClick={() => onToggleVolumeCollapse?.(vol.id)}
+                      >
+                        <span style={{ fontSize: '10px', opacity: 0.7 }}>{isCollapsed ? '▶' : '▼'}</span>
+                        {vol.title}
+                      </span>
+                    </div>
                     <button
                       type="button"
                       disabled={busy}
                       onClick={() => onAddChapter(vol.id)}
+                      style={{ marginTop: '4px', width: '100%' }}
                     >
-                      +
+                      + Thêm chương
                     </button>
                   </div>
                   {!isCollapsed && vol.chapters.map((ch) => {

@@ -11,6 +11,7 @@ button:hover { border-color: #6c8cff; }
 .brand, .header-actions, .row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .three-col { display: grid; grid-template-columns: 260px 1fr 310px; flex: 1; min-height: 0; }
 .col-tree, .col-ai { padding: 12px; border-right: 1px solid #252b38; overflow: auto; display: flex; flex-direction: column; gap: 10px; }
+.col-tree select { width: 100%; }
 .col-ai { border-right: 0; border-left: 1px solid #252b38; }
 .col-head {
   display: flex;
