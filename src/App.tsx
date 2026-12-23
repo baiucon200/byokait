@@ -271,6 +271,18 @@ export function App() {
       createdAt: new Date().toISOString(),
     })
 
+    if (flagged) {
+      setChoices([])
+      appendChat({
+        id: `msg-${Date.now()}-a`,
+        role: 'assistant',
+        content: 'Prompt đã bị gắn cờ lọc rác, bỏ qua sinh lựa chọn và kế hoạch tự động.',
+        mode: aiMode,
+        createdAt: new Date().toISOString(),
+      })
+      return
+    }
+
     const miniReply = buildMiniChatReply({
       question: q,
       project: activeProject,
@@ -280,7 +292,7 @@ export function App() {
     })
     setChoices(miniReply.options)
 
-    if (!flagged && !customPrompt && !q.startsWith('Phản biện cảnh')) {
+    if (!customPrompt && !q.startsWith('Phản biện cảnh')) {
       const preset = GENRE_PRESETS[activeProject.genre]
       setPendingPlan({
         title: q,
