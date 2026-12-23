@@ -10,6 +10,7 @@ import {
   alphaBuildResumePoint,
   betaExtractCharacterSuggestions,
   gammaEvaluateAutoWriteReadiness,
+  sanitizeIdeaInput,
 } from './services/miniRouter'
 import {
   buildMiniChatReply,
@@ -253,15 +254,19 @@ export function App() {
   async function handleSendPrompt(customPrompt?: string) {
     const promptToSend = customPrompt !== undefined ? customPrompt : promptInput
     if (!activeProject || !activeChapter || !promptToSend.trim()) return
-    const q = promptToSend.trim()
+    const { text: cleanText, flagged } = sanitizeIdeaInput(promptToSend)
+    const q = cleanText.trim()
+    if (!q) return
     if (customPrompt === undefined) {
       setPromptInput('')
     }
 
+    const finalContent = flagged ? `[Đã gắn cờ lọc rác] ${q}` : q
+
     appendChat({
       id: `msg-${Date.now()}-u`,
       role: 'user',
-      content: q,
+      content: finalContent,
       mode: aiMode,
       createdAt: new Date().toISOString(),
     })
@@ -275,7 +280,7 @@ export function App() {
     })
     setChoices(miniReply.options)
 
-    if (!customPrompt && !q.startsWith('Phản biện cảnh')) {
+    if (!flagged && !customPrompt && !q.startsWith('Phản biện cảnh')) {
       const preset = GENRE_PRESETS[activeProject.genre]
       setPendingPlan({
         title: q,
