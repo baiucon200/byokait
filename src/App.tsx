@@ -574,6 +574,96 @@ export function App() {
     setActiveChapterId(chId)
     handleSyncResumePoint(0, volumeId, chId)
   }
+  function handleRenameVolume(volumeId: string, title: string) {
+    if (!activeProject) return
+    updateProject((p) => ({
+      ...p,
+      volumes: p.volumes.map((v) => (v.id === volumeId ? { ...v, title } : v)),
+    }))
+  }
+
+  function handleDeleteVolume(volumeId: string) {
+    if (!activeProject) return
+    if (activeProject.volumes.length <= 1) return
+    const remainingVolumes = activeProject.volumes.filter((v) => v.id !== volumeId)
+    updateProject((p) => ({
+      ...p,
+      volumes: remainingVolumes,
+    }))
+
+    // If active chapter was in deleted volume, switch active chapter to first valid chapter
+    const isDeletedVolActive = activeProject.volumes
+      .find((v) => v.id === volumeId)
+      ?.chapters.some((c) => c.id === activeChapterId)
+
+    if (isDeletedVolActive) {
+      const firstValidCh = remainingVolumes[0]?.chapters[0]
+      if (firstValidCh) {
+        setActiveChapterId(firstValidCh.id)
+        handleSyncResumePoint(0, remainingVolumes[0].id, firstValidCh.id)
+      }
+    }
+  }
+
+  function handleRenameChapter(volumeId: string, chapterId: string, title: string) {
+    if (!activeProject) return
+    updateProject((p) => ({
+      ...p,
+      volumes: p.volumes.map((v) =>
+        v.id === volumeId
+          ? {
+              ...v,
+              chapters: v.chapters.map((c) => (c.id === chapterId ? { ...c, title } : c)),
+            }
+          : v,
+      ),
+    }))
+  }
+
+  function handleDeleteChapter(volumeId: string, chapterId: string) {
+    if (!activeProject) return
+    const totalChapters = activeProject.volumes.reduce(
+      (acc, vol) => acc + vol.chapters.length,
+      0,
+    )
+    if (totalChapters <= 1) return
+
+    const allChapters: { volumeId: string; chapterId: string }[] = []
+    for (const v of activeProject.volumes) {
+      for (const c of v.chapters) {
+        allChapters.push({ volumeId: v.id, chapterId: c.id })
+      }
+    }
+
+    const targetIdx = allChapters.findIndex((item) => item.chapterId === chapterId)
+    const updatedVolumes = activeProject.volumes.map((v) =>
+      v.id === volumeId
+        ? {
+            ...v,
+            chapters: v.chapters.filter((c) => c.id !== chapterId),
+          }
+        : v,
+    )
+
+    updateProject((p) => ({
+      ...p,
+      volumes: updatedVolumes,
+    }))
+
+    if (activeChapterId === chapterId) {
+      const remainingChapters = allChapters.filter((item) => item.chapterId !== chapterId)
+      const nextItem =
+        remainingChapters[targetIdx] ||
+        remainingChapters[targetIdx - 1] ||
+        remainingChapters[0]
+
+      if (nextItem) {
+        setActiveChapterId(nextItem.chapterId)
+        handleSyncResumePoint(0, nextItem.volumeId, nextItem.chapterId)
+      }
+    }
+  }
+
 
   function handleChapterContentChange(content: string) {
     if (!activeProject || !activeChapter) return
@@ -765,6 +855,10 @@ export function App() {
                 },
               }))
             }}
+            onRenameVolume={handleRenameVolume}
+            onDeleteVolume={handleDeleteVolume}
+            onRenameChapter={handleRenameChapter}
+            onDeleteChapter={handleDeleteChapter}
           />
 
           <section className="col-editor">

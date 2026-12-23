@@ -28,7 +28,78 @@ button:hover { border-color: #6c8cff; }
 .vol-block { margin-top: 10px; padding: 8px 10px; background: rgba(255, 255, 255, 0.02); border: 1px solid #252b38; border-radius: 8px; }
 .vol-block.has-active { border-color: #4f6ee8; background: rgba(79, 110, 232, 0.08); box-shadow: 0 0 0 1px rgba(79, 110, 232, 0.2); }
 .vol-row { display: flex; justify-content: space-between; font-size: 13px; color: #c7d0e0; font-weight: 600; align-items: center; }
-.vol-row::before { content: '📁'; font-size: 11px; margin-right: 4px; opacity: 0.8; }
+
+/* Action row & compact buttons for volume/chapter rename & delete */
+.action-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: nowrap;
+}
+.ch-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  margin-top: 4px;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  padding: 0 4px;
+  transition: all 0.15s ease;
+}
+.ch-row:hover {
+  background: rgba(255, 255, 255, 0.03);
+}
+.ch-row.active {
+  background: #1e2840;
+  border-color: #52a3ff;
+  box-shadow: 0 0 0 1px rgba(82, 163, 255, 0.3);
+}
+.ch-item {
+  flex: 1;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  border-radius: 4px;
+  padding: 4px 6px;
+  font-size: 12px;
+  color: #b7c0d4;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ch-item:hover {
+  color: #e6e8ef;
+}
+.ch-row.active .ch-item {
+  color: #ffffff;
+  font-weight: 500;
+}
+.ch-rename, .ch-delete {
+  background: transparent;
+  border: 1px solid #2b3242;
+  border-radius: 4px;
+  color: #9aa4b8;
+  font-size: 11px;
+  padding: 2px 5px;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.ch-rename:hover {
+  border-color: #6c8cff;
+  color: #8ab4f8;
+}
+.ch-delete:hover {
+  border-color: #8b2d3b;
+  color: #ffd4da;
+  background: rgba(139, 45, 59, 0.15);
+}
+.ch-delete:disabled, .ch-rename:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
 .vol-chapters { margin-left: 12px; padding-left: 10px; border-left: 2px solid #2f384d; margin-top: 6px; display: flex; flex-direction: column; gap: 4px; }
 .ch-item { display: block; width: 100%; text-align: left; margin-top: 4px; background: transparent; border-color: transparent; border-radius: 4px; padding: 4px 8px; font-size: 12px; color: #b7c0d4; transition: all 0.15s ease; }
 .ch-item:hover { background: rgba(255, 255, 255, 0.05); color: #e6e8ef; }

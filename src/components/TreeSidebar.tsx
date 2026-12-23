@@ -18,6 +18,10 @@ interface TreeSidebarProps {
   onAddVolume: () => void
   onAddChapter: (volumeId: string) => void
   onAutoOutline: () => void
+  onRenameVolume: (volumeId: string, title: string) => void
+  onDeleteVolume: (volumeId: string) => void
+  onRenameChapter: (volumeId: string, chapterId: string, title: string) => void
+  onDeleteChapter: (volumeId: string, chapterId: string) => void
   onPremiseChange: (value: string) => void
   onChapterNoteChange: (value: string) => void
 }
@@ -41,8 +45,17 @@ export function TreeSidebar({
   onAutoOutline,
   onPremiseChange,
   onChapterNoteChange,
+  onRenameVolume,
+  onDeleteVolume,
+  onRenameChapter,
+  onDeleteChapter,
 }: TreeSidebarProps) {
   const preset = GENRE_PRESETS[project.genre]
+
+  const totalChaptersCount = project.volumes.reduce(
+    (acc, vol) => acc + vol.chapters.length,
+    0,
+  )
 
   return (
     <aside className="col-tree">
@@ -157,12 +170,43 @@ export function TreeSidebar({
                   <div className="vol-row" style={{ flexDirection: 'column', alignItems: 'stretch' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                       <span
-                        style={{ cursor: 'pointer', flex: 1, display: 'flex', alignItems: 'center', gap: '4px' }}
+                        style={{ cursor: 'pointer', flex: 1, display: 'flex', alignItems: 'center', gap: '4px', overflow: 'hidden', textOverflow: 'ellipsis' }}
                         onClick={() => onToggleVolumeCollapse?.(vol.id)}
                       >
                         <span style={{ fontSize: '10px', opacity: 0.7 }}>{isCollapsed ? '▶' : '▼'}</span>
-                        {vol.title}
+                        📁 {vol.title}
                       </span>
+                      <div className="action-row" onClick={(e) => e.stopPropagation()}>
+                        <button
+                          type="button"
+                          className="ch-rename"
+                          disabled={busy}
+                          onClick={() => {
+                            const newTitle = window.prompt(`Đổi tên ${preset.volumeLabel}:`, vol.title)
+                            if (newTitle !== null) {
+                              const trimmed = newTitle.trim()
+                              if (trimmed) {
+                                onRenameVolume(vol.id, trimmed)
+                              }
+                            }
+                          }}
+                        >
+                          Sửa
+                        </button>
+                        <button
+                          type="button"
+                          className="ch-delete"
+                          disabled={busy || project.volumes.length <= 1}
+                          onClick={() => {
+                            const ok = window.confirm(`Bạn có chắc muốn xóa ${preset.volumeLabel} "${vol.title}" không?`)
+                            if (ok) {
+                              onDeleteVolume(vol.id)
+                            }
+                          }}
+                        >
+                          Xóa
+                        </button>
+                      </div>
                     </div>
                     <button
                       type="button"
@@ -176,15 +220,51 @@ export function TreeSidebar({
                   <div className="vol-chapters">
                     {!isCollapsed && vol.chapters.map((ch) => {
                       const isStreaming = streamingChapterId === ch.id
+                      const isChActive = activeChapterId === ch.id
                       return (
-                        <button
+                        <div
                           key={ch.id}
-                          type="button"
-                          className={`ch-item ${activeChapterId === ch.id ? 'active' : ''} ${isStreaming ? 'streaming' : ''}`}
-                          onClick={() => onSelectChapter(ch.id)}
+                          className={`ch-row ${isChActive ? 'active' : ''} ${isStreaming ? 'streaming' : ''}`}
                         >
-                          {ch.title} {isStreaming && '⏳'}
-                        </button>
+                          <button
+                            type="button"
+                            className="ch-item"
+                            onClick={() => onSelectChapter(ch.id)}
+                          >
+                            {ch.title} {isStreaming && '⏳'}
+                          </button>
+                          <div className="action-row">
+                            <button
+                              type="button"
+                              className="ch-rename"
+                              disabled={busy}
+                              onClick={() => {
+                                const newTitle = window.prompt('Đổi tên cảnh/chương:', ch.title)
+                                if (newTitle !== null) {
+                                  const trimmed = newTitle.trim()
+                                  if (trimmed) {
+                                    onRenameChapter(vol.id, ch.id, trimmed)
+                                  }
+                                }
+                              }}
+                            >
+                              Sửa
+                            </button>
+                            <button
+                              type="button"
+                              className="ch-delete"
+                              disabled={busy || totalChaptersCount <= 1}
+                              onClick={() => {
+                                const ok = window.confirm(`Bạn có chắc muốn xóa cảnh/chương "${ch.title}" không?`)
+                                if (ok) {
+                                  onDeleteChapter(vol.id, ch.id)
+                                }
+                              }}
+                            >
+                              Xóa
+                            </button>
+                          </div>
+                        </div>
                       )
                     })}
                   </div>
