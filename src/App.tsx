@@ -781,7 +781,7 @@ export function App() {
     a.download = `${activeProject.title.toLowerCase().replace(/\s+/g, '-')}-storyboard.md`
     a.click()
     URL.revokeObjectURL(url)
-    setStatusMsg('Đã xuất Storyboard (.md).')
+    setStatusMsg('Đã xuất .md')
   }
 
   function handleExportAuditMd() {
@@ -859,7 +859,6 @@ export function App() {
           setActiveChapterId(nextProj?.volumes[0]?.chapters[0]?.id || '')
         }}
         onCreateProject={handleCreateProject}
-        onImportTextFile={(f) => void handleFileImport(f)}
         onExportStoryboard={handleExportStoryboard}
         onOpenSettings={() => setSettingsOpen(true)}
       />
@@ -984,6 +983,7 @@ export function App() {
               }
               onClearHistory={() => updateProject((p) => ({ ...p, chatHistory: [] }))}
               onSelectOption={handleSelectOption}
+              onImportTextFile={(f) => void handleFileImport(f)}
             />
 
             {storyboardMd && (

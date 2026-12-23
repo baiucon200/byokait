@@ -1,3 +1,5 @@
+import { useRef } from 'react'
+
 import type { ChatMessage } from '../types'
 
 interface ChatComposerProps {
@@ -16,6 +18,7 @@ interface ChatComposerProps {
   onSelectOption: (messageId: string, option: string, choiceIndex?: number) => void
   onInsertToChapter: (text: string) => void
   onClearHistory: () => void
+  onImportTextFile?: (file: File) => void
 }
 
 export function ChatComposer({
@@ -33,8 +36,11 @@ export function ChatComposer({
   onSend,
   onSelectOption,
   onInsertToChapter,
+  onImportTextFile,
   onClearHistory,
 }: ChatComposerProps) {
+  const fileInputRef = useRef<HTMLInputElement>(null)
+
   return (
     <div
       className="chat-dock"
@@ -160,6 +166,27 @@ export function ChatComposer({
         >
           Rút gọn nhịp
         </button>
+        <button
+          type="button"
+          className="prompt-chip"
+          disabled={busy}
+          onClick={() => {
+            if (!busy) fileInputRef.current?.click()
+          }}
+        >
+          Thêm file
+        </button>
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept=".txt,.md"
+          hidden
+          onChange={(e) => {
+            const f = e.target.files?.[0]
+            if (f && onImportTextFile) onImportTextFile(f)
+            e.target.value = ''
+          }}
+        />
       </div>
 
 
