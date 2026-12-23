@@ -8,6 +8,8 @@ interface ReviewPlanPanelProps {
   flowPhase: 'idle' | 'review' | 'executing'
   pendingPlan: PendingPlan | null
   busy: boolean
+  gammaUnlocked?: boolean
+  gammaReasons?: string[]
   onChangePlan: (next: PendingPlan) => void
   onExecute: () => void
   onCancel: () => void
@@ -17,24 +19,39 @@ export function ReviewPlanPanel({
   flowPhase,
   pendingPlan,
   busy,
+  gammaUnlocked = false,
+  gammaReasons = [],
   onChangePlan,
   onExecute,
   onCancel,
 }: ReviewPlanPanelProps) {
   if (flowPhase === 'review' && pendingPlan) {
+    const canExecute = !busy && pendingPlan.chapterTitles.length > 0
+
     return (
       <div
         style={{
           background: 'rgba(30, 41, 59, 0.95)',
-          border: '1px solid #3b82f6',
+          border: `1px solid ${gammaUnlocked ? '#10b981' : '#3b82f6'}`,
           borderRadius: '8px',
           padding: '12px',
           marginBottom: '12px',
         }}
       >
-        <h4 style={{ margin: '0 0 8px 0', color: '#60a5fa' }}>
+        <h4 style={{ margin: '0 0 8px 0', color: gammaUnlocked ? '#34d399' : '#60a5fa' }}>
           Duyệt kế hoạch cấu trúc tự động
         </h4>
+        <div
+          style={{
+            fontSize: '12px',
+            marginBottom: '8px',
+            color: gammaUnlocked ? '#6ee7b7' : '#cbd5e1',
+          }}
+        >
+          {gammaUnlocked
+            ? 'Gamma đã mở khóa: sẵn sàng chạy chuỗi chương tự động theo kế hoạch.'
+            : `Gamma chưa mở khóa chuỗi tự động${gammaReasons.length > 0 ? ` (${gammaReasons.join(' • ')})` : ''}. Vẫn có thể chạy thủ công.`}
+        </div>
         <label style={{ display: 'block', fontSize: '12px', marginBottom: '6px' }}>
           Tên Tập / Hồi:
           <input
@@ -84,10 +101,10 @@ export function ReviewPlanPanel({
           <button
             type="button"
             className="primary-btn"
-            disabled={busy || pendingPlan.chapterTitles.length === 0}
+            disabled={!canExecute}
             onClick={onExecute}
           >
-            Chạy thực thi
+            {gammaUnlocked ? 'Chạy chuỗi chương tự động' : 'Chạy thực thi'}
           </button>
         </div>
       </div>

@@ -729,6 +729,8 @@ export function App() {
               flowPhase={flowPhase}
               pendingPlan={pendingPlan}
               busy={busy}
+              gammaUnlocked={gammaReadiness?.unlocked ?? false}
+              gammaReasons={gammaReadiness?.reasons ?? []}
               onChangePlan={(next) => setPendingPlan(next)}
               onExecute={() => void handleExecutePlan()}
               onCancel={() => {
