@@ -1,4 +1,4 @@
-import { useRef } from 'react'
+import { useRef, useEffect } from 'react'
 
 import type { ChatMessage } from '../types'
 
@@ -40,6 +40,22 @@ export function ChatComposer({
   onClearHistory,
 }: ChatComposerProps) {
   const fileInputRef = useRef<HTMLInputElement>(null)
+  const drawerRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (!historyOpen) return
+    const handlePointerDown = (e: PointerEvent) => {
+      const target = e.target as HTMLElement | null
+      if (target?.closest('[data-history-toggle]')) return
+      if (drawerRef.current && !drawerRef.current.contains(target)) {
+        onToggleHistory()
+      }
+    }
+    document.addEventListener('pointerdown', handlePointerDown)
+    return () => {
+      document.removeEventListener('pointerdown', handlePointerDown)
+    }
+  }, [historyOpen, onToggleHistory])
 
   return (
     <div
@@ -51,8 +67,17 @@ export function ChatComposer({
       }}
     >
       {historyOpen && (
-        <div className="chat-history-drawer">
-          <div className="chat-head">
+        <div className="chat-history-drawer" ref={drawerRef}>
+          <div
+            className="chat-head"
+            style={{
+              position: 'sticky',
+              top: 0,
+              zIndex: 10,
+              backgroundColor: 'var(--panel-bg, #121622)',
+              borderBottom: '1px solid var(--border, rgba(255,255,255,0.1))',
+            }}
+          >
             <strong>Lịch sử trò chuyện ({messages.length})</strong>
             <div className="chat-head-actions">
               {messages.length > 0 && (
