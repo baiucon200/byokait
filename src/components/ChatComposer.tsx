@@ -70,13 +70,6 @@ export function ChatComposer({
         <div className="chat-history-drawer" ref={drawerRef}>
           <div
             className="chat-head"
-            style={{
-              position: 'sticky',
-              top: 0,
-              zIndex: 10,
-              backgroundColor: 'var(--panel-bg, #121622)',
-              borderBottom: '1px solid var(--border, rgba(255,255,255,0.1))',
-            }}
           >
             <strong>Lịch sử trò chuyện ({messages.length})</strong>
             <div className="chat-head-actions">

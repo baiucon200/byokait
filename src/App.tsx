@@ -308,7 +308,7 @@ export function App() {
   }
 
 const APP_FEATURE_QUERY_RE =
-  /(tính năng|hoạt động|dùng thế nào|cách dùng|hướng dẫn|byok|api key|ai mini)/i
+  /(tính năng|hoạt động|dùng thế nào|cách dùng|hướng dẫn|byok|api key|Alpha)/i
 
 const STATUS_QUERY_RE =
   /(tiến độ|tổng số từ|thống kê|tác phẩm có bao nhiêu|tình trạng dự án|bao nhiêu chữ|bao nhiêu từ)/i
@@ -440,7 +440,7 @@ function buildProjectStatusReply(project: StoryProject, activeChapterTitle?: str
     }
 
     if (!useGemini || !key) {
-      // Check if we can try trial chat before falling back to AI mini when user has no BYOK key
+      // Check if we can try trial chat before falling back to Alpha when user has no BYOK key
       let trialSuccess = false
       const isBasic = isBasicMiniQuestion(q)
       if (!isBasic && (aiMode === 'auto' || aiMode === 'gemini') && trialRemaining > 0) {
@@ -533,7 +533,7 @@ function buildProjectStatusReply(project: StoryProject, activeChapterTitle?: str
         mode: 'mini',
         createdAt: new Date().toISOString(),
       })
-      setStatusMsg(`Fallback AI mini: ${res.error}`)
+      setStatusMsg(`Fallback Alpha: ${res.error}`)
       return
     }
 
@@ -905,10 +905,10 @@ function buildProjectStatusReply(project: StoryProject, activeChapterTitle?: str
         setStatusMsg('Đã sinh khung bằng Gemini BYOK.')
         return
       }
-      setStatusMsg(`Fallback AI mini: ${res.error}`)
+      setStatusMsg(`Fallback Alpha: ${res.error}`)
     } else {
       setBusy(false)
-      setStatusMsg('Đang dùng AI mini (chưa có Gemini API key).')
+      setStatusMsg('Đang dùng Alpha (chưa có Gemini API key).')
     }
     const fallback = preset.sampleOutline(activeProject.title)
     updateProject((p) => ({ ...p, volumes: fallback }))

@@ -174,7 +174,7 @@ export function isBasicMiniQuestion(question: string): boolean {
   const cleanQ = question.trim()
   if (cleanQ.length <= 4) return true
   if (/^(alo|hi|hello|hey|chào|xin chào|ok|okay|test|ừ|ờ|à|ơi)[!.?]*$/i.test(cleanQ)) return true
-  if (/(tính năng|hoạt động|dùng thế nào|cách dùng|hướng dẫn|byok|api key|ai mini)/i.test(cleanQ)) return true
+  if (/(tính năng|hoạt động|dùng thế nào|cách dùng|hướng dẫn|byok|api key|Alpha)/i.test(cleanQ)) return true
   if (/(ngày mấy|hôm nay|nay là ngày|thứ mấy|mấy giờ|bây giờ là|năm nào)/i.test(cleanQ)) return true
   return false
 }
@@ -194,7 +194,7 @@ export function buildMiniChatReply(params: {
     /^(alo|hi|hello|hey|chào|xin chào|ok|okay|test|ừ|ờ|à|ơi)[!.?]*$/i.test(cleanQ)
 
   const isAppFeatureQuery =
-    /(tính năng|hoạt động|dùng thế nào|cách dùng|hướng dẫn|byok|api key|ai mini)/i.test(cleanQ)
+    /(tính năng|hoạt động|dùng thế nào|cách dùng|hướng dẫn|byok|api key|Alpha)/i.test(cleanQ)
 
   const isDateTimeQuery =
     /(ngày mấy|hôm nay|nay là ngày|thứ mấy|mấy giờ|bây giờ là|năm nào)/i.test(cleanQ)
