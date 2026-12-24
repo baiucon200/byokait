@@ -25,20 +25,14 @@ import {
   type AiTaskMode,
 } from './services/geminiClient'
 import {
-  exportProjectJson,
-  importProjectJson,
   loadPrefs,
   loadProjects,
   resetAllLocalData,
   savePrefs,
 } from './services/storage'
-import {
-  buildPanelsFromChapter,
-  formatStoryboardMarkdown,
-} from './services/storyboardExporter'
 
 import type { ChatMessage, ChoiceAuditEntry, StoryProject } from './types'
-import { parseTextToStructure, type ImportPreview } from './services/fileImporter'
+import { useStoryExportImport } from './hooks/useStoryExportImport'
 import './index.css'
 
 type FlowStateResult = {
@@ -90,8 +84,6 @@ export function App() {
   const [streamingChapterId, setStreamingChapterId] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [statusMsg, setStatusMsg] = useState('')
-  const [importPreview, setImportPreview] = useState<ImportPreview | null>(null)
-  const [storyboardMd, setStoryboardMd] = useState('')
 
   const MAX_TRIAL_USES = 5
 
@@ -111,6 +103,7 @@ export function App() {
       localStorage.setItem('byokait_trial_remaining', String(Math.max(0, Math.min(trialRemaining, MAX_TRIAL_USES))))
     } catch {}
   }, [trialRemaining])
+
   const activeProject = useMemo(
     () => projects.find((p) => p.id === activeProjectId) || projects[0],
     [projects, activeProjectId],
@@ -129,6 +122,25 @@ export function App() {
     }
     return activeProject.volumes[0]?.chapters[0]
   }, [activeProject, activeChapterId])
+
+  const {
+    importPreview,
+    setImportPreview,
+    storyboardMd,
+    handleFileImport,
+    handleConfirmImportProject,
+    handleExportStoryboard,
+    handleExportAuditMd,
+    handleExportBackup,
+    handleImportBackup,
+  } = useStoryExportImport({
+    activeProject,
+    activeChapter: activeChapter || null,
+    setProjects,
+    setActiveProjectId,
+    setActiveChapterId,
+    setStatusMsg,
+  })
 
   const activeVolume = useMemo(() => {
     if (!activeProject || !activeChapter) return undefined
@@ -644,46 +656,7 @@ function buildProjectStatusReply(project: StoryProject, activeChapterTitle?: str
     setStatusMsg('Đã hoàn thành thực thi kế hoạch cấu trúc và nội dung tự động.')
   }
 
-  async function handleFileImport(file: File) {
-    const ext = file.name.split('.').pop()?.toLowerCase()
-    if (ext !== 'txt' && ext !== 'md') {
-      setStatusMsg('Chỉ hỗ trợ file .txt hoặc .md.')
-      return
-    }
-    if (file.size > 1_500_000) {
-      setStatusMsg('File vượt ~1.5MB — có thể làm đầy localStorage.')
-    } else {
-      setStatusMsg('')
-    }
-    const text = await file.text()
-    setImportPreview(parseTextToStructure(file.name, text))
-  }
 
-  function handleConfirmImportProject() {
-    if (!importPreview) return
-    const newProjId = 'proj-' + Date.now()
-    const firstVol = importPreview.volumes[0]
-    const firstChId = firstVol?.chapters[0]?.id || ''
-
-    const newProj: StoryProject = {
-      id: newProjId,
-      title: importPreview.suggestedTitle,
-      genre: activeProject?.genre || 'kich_ban_drama',
-      premise: `Nhập tự động từ file ${importPreview.fileName}`,
-      styleAnchor: '',
-      characterAnchor: '',
-      volumes: importPreview.volumes,
-      chatHistory: [],
-      analyticsLog: [],
-      updatedAt: new Date().toISOString(),
-    }
-
-    setProjects((prev) => [newProj, ...prev])
-    setActiveProjectId(newProjId)
-    setActiveChapterId(firstChId)
-    setImportPreview(null)
-    setStatusMsg(`Đã tạo tác phẩm "${newProj.title}" từ file thành công.`)
-  }
 
   function handleCreateProject() {
     const id = `proj-${Date.now()}`
@@ -935,75 +908,7 @@ function buildProjectStatusReply(project: StoryProject, activeChapterTitle?: str
     setActiveChapterId(fallback[0]?.chapters[0]?.id || '')
   }
 
-  function handleExportStoryboard() {
-    if (!activeProject || !activeChapter) return
-    const panels = buildPanelsFromChapter(
-      activeProject,
-      activeChapter.title,
-      activeChapter.content,
-    )
-    const md = formatStoryboardMarkdown(activeProject, activeChapter.title, panels)
-    setStoryboardMd(md)
-    const blob = new Blob([md], { type: 'text/markdown;charset=utf-8' })
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = url
-    a.download = `${activeProject.title.toLowerCase().replace(/\s+/g, '-')}-storyboard.md`
-    a.click()
-    URL.revokeObjectURL(url)
-    setStatusMsg('Đã xuất .md')
-  }
 
-  function handleExportAuditMd() {
-    if (!activeProject) return
-    const log = activeProject.analyticsLog || []
-    const md = log
-      .map(
-        (e) =>
-          `- [${e.selectedAt.slice(0, 10)}] **${e.chapterTitle}** (${e.genre})\n  - Prompt: ${e.prompt}\n  - Đã chọn: ${e.selectedOption}`,
-      )
-      .join('\n\n')
-    const fullMd = `# Bản phân tích & Rút kinh nghiệm - ${activeProject.title}\n\n${md}`
-    const blob = new Blob([fullMd], { type: 'text/markdown;charset=utf-8' })
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = url
-    a.download = `${activeProject.title.toLowerCase().replace(/\s+/g, '-')}-audit.md`
-    a.click()
-    URL.revokeObjectURL(url)
-    setStatusMsg('Đã xuất file phân tích (.md).')
-  }
-
-  function handleExportBackup() {
-    if (!activeProject) return
-    const json = exportProjectJson(activeProject)
-    const blob = new Blob([json], { type: 'application/json;charset=utf-8' })
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    const date = new Date().toISOString().slice(0, 10)
-    const slug = activeProject.title
-      .toLowerCase()
-      .normalize('NFD')
-      .replace(/[\u0300-\u036f]/g, '')
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/^-|-$/g, '') || 'tac-pham'
-    a.href = url
-    a.download = `${slug}-${date}.json`
-    a.click()
-    URL.revokeObjectURL(url)
-    setStatusMsg('Đã xuất tác phẩm (.json).')
-  }
-
-  function handleImportBackup(rawJson: string) {
-    const res = importProjectJson(rawJson)
-    if (!res.ok) return res
-    const newProj = res.project
-    setProjects((prev) => [newProj, ...prev])
-    setActiveProjectId(newProj.id)
-    setActiveChapterId(newProj.volumes[0]?.chapters[0]?.id || '')
-    setStatusMsg(`Đã nhập tác phẩm "${newProj.title}" thành công.`)
-    return { ok: true }
-  }
 
   function handleResetAll() {
     const seed = resetAllLocalData()
