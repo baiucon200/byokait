@@ -15,6 +15,7 @@ import {
 import {
   buildMiniChatReply,
   GENRE_PRESETS,
+  isBasicMiniQuestion,
 } from './services/genrePresets'
 import {
   draftChapterWithGemini,
@@ -91,20 +92,22 @@ export function App() {
   const [importPreview, setImportPreview] = useState<ImportPreview | null>(null)
   const [storyboardMd, setStoryboardMd] = useState('')
 
+  const MAX_TRIAL_USES = 5
+
   const [trialRemaining, setTrialRemaining] = useState<number>(() => {
     try {
       const stored = localStorage.getItem('byokait_trial_remaining')
       if (stored !== null) {
         const parsed = parseInt(stored, 10)
-        if (!isNaN(parsed)) return parsed
+        if (!isNaN(parsed)) return Math.max(0, Math.min(parsed, MAX_TRIAL_USES))
       }
     } catch {}
-    return 3
+    return MAX_TRIAL_USES
   })
 
   useEffect(() => {
     try {
-      localStorage.setItem('byokait_trial_remaining', String(trialRemaining))
+      localStorage.setItem('byokait_trial_remaining', String(Math.max(0, Math.min(trialRemaining, MAX_TRIAL_USES))))
     } catch {}
   }, [trialRemaining])
   const activeProject = useMemo(
@@ -439,7 +442,8 @@ function buildProjectStatusReply(project: StoryProject, activeChapterTitle?: str
     if (!useGemini || !key) {
       // Check if we can try trial chat before falling back to AI mini when user has no BYOK key
       let trialSuccess = false
-      if ((aiMode === 'auto' || aiMode === 'gemini') && trialRemaining > 0) {
+      const isBasic = isBasicMiniQuestion(q)
+      if (!isBasic && (aiMode === 'auto' || aiMode === 'gemini') && trialRemaining > 0) {
         setBusy(true)
         try {
           const trialRes = await fetch('/api/trial-chat', {
@@ -455,7 +459,7 @@ function buildProjectStatusReply(project: StoryProject, activeChapterTitle?: str
 
           if (trialRes.ok) {
             const data = await trialRes.json()
-            const newRemaining = typeof data.remaining === 'number' ? data.remaining : Math.max(0, trialRemaining - 1)
+            const newRemaining = typeof data.remaining === 'number' ? Math.max(0, Math.min(data.remaining, MAX_TRIAL_USES)) : Math.max(0, trialRemaining - 1)
             setTrialRemaining(newRemaining)
             const trialOptions = Array.isArray(data.options) ? data.options : miniReply.options
             setChoices(trialOptions)
@@ -469,11 +473,11 @@ function buildProjectStatusReply(project: StoryProject, activeChapterTitle?: str
               mode: 'gemini',
               createdAt: new Date().toISOString(),
             })
-            setStatusMsg(`Đang dùng thử Gemini miễn phí — còn ${newRemaining}/3 lượt. Nhập API key BYOK ở Cài đặt để dùng không giới hạn.`)
+            setStatusMsg(`Đang dùng thử Gemini miễn phí — còn ${newRemaining}/${MAX_TRIAL_USES} lượt. Nhập API key BYOK ở Cài đặt để dùng không giới hạn.`)
             trialSuccess = true
           } else if (trialRes.status === 429) {
             setTrialRemaining(0)
-            setStatusMsg('Bạn đã dùng hết 3 lượt dùng thử miễn phí. Đã chuyển sang AI mini.')
+            setStatusMsg(`Bạn đã dùng hết ${MAX_TRIAL_USES} lượt dùng thử miễn phí. Đã chuyển sang AI mini.`)
           } else {
             // Network error or 503 (e.g. running local Vite dev server without Vercel serverless functions)
             setStatusMsg('Không kết nối được serverless function (Dùng local Vite). Đã trả lời bằng AI mini.')
@@ -498,8 +502,10 @@ function buildProjectStatusReply(project: StoryProject, activeChapterTitle?: str
         if (!statusMsg || statusMsg.startsWith('Đã trả lời')) {
           setStatusMsg(
             !key && (aiMode === 'gemini' || aiMode === 'auto')
-              ? 'Chưa có Gemini API key — đã trả lời bằng AI mini.'
-              : 'AI mini đã phản hồi theo thể loại & ngữ cảnh chương.',
+              ? isBasic
+                ? 'Câu hỏi cơ bản / thời gian không tốn lượt API. Đã trả lời bằng AI mini.'
+                : `Đã dùng AI nội bộ (AI mini) do chưa cấu hình BYOK API key (hoặc hết ${MAX_TRIAL_USES} lượt thử).`
+              : 'Đã trả lời bằng AI mini.',
           )
         }
       }

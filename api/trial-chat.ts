@@ -3,6 +3,8 @@ import type { VercelRequest, VercelResponse } from '@vercel/node'
 const GEMINI_ENDPOINT =
   'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent'
 
+const MAX_TRIAL_USES = 5
+
 // In-memory fallback tracking map for local dev / serverless instances
 const memoryIpUsage = new Map<string, number>()
 
@@ -61,15 +63,19 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   const memoryVal = memoryIpUsage.get(clientIp) || 0
   currentUsed = Math.max(currentUsed, memoryVal)
 
-  if (currentUsed >= 3) {
+  if (currentUsed >= MAX_TRIAL_USES) {
+    res.setHeader(
+      'Set-Cookie',
+      `byokait_trial_used=${currentUsed}; HttpOnly; Path=/; SameSite=Lax; Max-Age=2592000`,
+    )
     return res.status(429).json({
-      error: 'Bạn đã dùng hết 3 lượt dùng thử miễn phí.',
+      error: `Bạn đã dùng hết ${MAX_TRIAL_USES} lượt dùng thử miễn phí.`,
       remaining: 0,
     })
   }
 
   const nextUsed = currentUsed + 1
-  const remaining = Math.max(0, 3 - nextUsed)
+  const remaining = Math.max(0, MAX_TRIAL_USES - nextUsed)
 
   // Construct Gemini prompt for trial chat
   const prompt = [

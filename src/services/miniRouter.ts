@@ -52,13 +52,13 @@ export function betaExtractCharacterSuggestions(project: StoryProject): Characte
   for (const vol of project.volumes) {
     for (const chap of vol.chapters) {
       const text = chap.content || ''
-      const matches = text.match(/\b[A-ZÀ-Ỹ][a-zà-ỹ]{1,}(?:\s+[A-ZÀ-Ỹ][a-zà-ỹ]{1,}){0,2}\b/g) || []
+      const matches = text.match(/(?<![\p{L}\p{N}])\p{Lu}\p{Ll}{1,}(?:\s+\p{Lu}\p{Ll}{1,}){0,2}(?![\p{L}\p{N}])/gu) || []
       for (const rawName of matches) {
         const name = rawName.trim()
         if (name.length < 2) continue
 
         // Kiểm tra dấu câu / ký hiệu lạ
-        if (/[^a-zA-ZÀ-Ỹa-zà-ỹ\s]/.test(name)) continue
+        if (/[^\p{L}\s]/u.test(name)) continue
 
         const parts = name.split(/\s+/)
         if (parts.some((p) => p.length < 2)) continue

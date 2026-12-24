@@ -170,6 +170,14 @@ export function buildMiniChoicesFromQuestion(prompt: string): string[] {
     'C. Đổi đồng minh thành biến số bất ngờ.',
   ]
 }
+export function isBasicMiniQuestion(question: string): boolean {
+  const cleanQ = question.trim()
+  if (cleanQ.length <= 4) return true
+  if (/^(alo|hi|hello|hey|chào|xin chào|ok|okay|test|ừ|ờ|à|ơi)[!.?]*$/i.test(cleanQ)) return true
+  if (/(tính năng|hoạt động|dùng thế nào|cách dùng|hướng dẫn|byok|api key|ai mini)/i.test(cleanQ)) return true
+  if (/(ngày mấy|hôm nay|nay là ngày|thứ mấy|mấy giờ|bây giờ là|năm nào)/i.test(cleanQ)) return true
+  return false
+}
 
 export function buildMiniChatReply(params: {
   question: string
@@ -188,6 +196,19 @@ export function buildMiniChatReply(params: {
 
   const isAppFeatureQuery =
     /(tính năng|hoạt động|dùng thế nào|cách dùng|hướng dẫn|byok|api key|ai mini)/i.test(cleanQ)
+
+  const isDateTimeQuery =
+    /(ngày mấy|hôm nay|nay là ngày|thứ mấy|mấy giờ|bây giờ là|năm nào)/i.test(cleanQ)
+
+  if (isDateTimeQuery) {
+    const nowStr = new Date().toLocaleString('vi-VN')
+    const summary = [
+      `[AI mini · ${preset.label}]`,
+      `Bây giờ là: ${nowStr}.`,
+      `(Câu hỏi thời gian/ngày tháng không tốn lượt API).`,
+    ].join('\n')
+    return { summary, draftSnippet: '', options: [] }
+  }
 
   if (isAppFeatureQuery) {
     const summary = [
