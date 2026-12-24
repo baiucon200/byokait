@@ -91,6 +91,22 @@ export function App() {
   const [importPreview, setImportPreview] = useState<ImportPreview | null>(null)
   const [storyboardMd, setStoryboardMd] = useState('')
 
+  const [trialRemaining, setTrialRemaining] = useState<number>(() => {
+    try {
+      const stored = localStorage.getItem('byokait_trial_remaining')
+      if (stored !== null) {
+        const parsed = parseInt(stored, 10)
+        if (!isNaN(parsed)) return parsed
+      }
+    } catch {}
+    return 3
+  })
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('byokait_trial_remaining', String(trialRemaining))
+    } catch {}
+  }, [trialRemaining])
   const activeProject = useMemo(
     () => projects.find((p) => p.id === activeProjectId) || projects[0],
     [projects, activeProjectId],
@@ -421,20 +437,72 @@ function buildProjectStatusReply(project: StoryProject, activeChapterTitle?: str
     }
 
     if (!useGemini || !key) {
-      appendChat({
-        id: `msg-${Date.now()}-a`,
-        role: 'assistant',
-        content: miniReply.summary,
-        options: miniReply.options,
-        receipts: receipts.length > 0 ? receipts : undefined,
-        mode: 'mini',
-        createdAt: new Date().toISOString(),
-      })
-      setStatusMsg(
-        !key && (aiMode === 'gemini' || aiMode === 'auto')
-          ? 'Chưa có Gemini API key — đã trả lời bằng AI mini.'
-          : 'AI mini đã phản hồi theo thể loại & ngữ cảnh chương.',
-      )
+      // Check if we can try trial chat before falling back to AI mini when user has no BYOK key
+      let trialSuccess = false
+      if ((aiMode === 'auto' || aiMode === 'gemini') && trialRemaining > 0) {
+        setBusy(true)
+        try {
+          const trialRes = await fetch('/api/trial-chat', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              question: q,
+              genre: activeProject.genre,
+              chapterTitle: activeChapter.title,
+              chapterTail: activeChapter.content,
+            }),
+          })
+
+          if (trialRes.ok) {
+            const data = await trialRes.json()
+            const newRemaining = typeof data.remaining === 'number' ? data.remaining : Math.max(0, trialRemaining - 1)
+            setTrialRemaining(newRemaining)
+            const trialOptions = Array.isArray(data.options) ? data.options : miniReply.options
+            setChoices(trialOptions)
+
+            appendChat({
+              id: `msg-${Date.now()}-a`,
+              role: 'assistant',
+              content: data.summary || miniReply.summary,
+              options: trialOptions,
+              receipts: receipts.length > 0 ? receipts : undefined,
+              mode: 'gemini',
+              createdAt: new Date().toISOString(),
+            })
+            setStatusMsg(`Đang dùng thử Gemini miễn phí — còn ${newRemaining}/3 lượt. Nhập API key BYOK ở Cài đặt để dùng không giới hạn.`)
+            trialSuccess = true
+          } else if (trialRes.status === 429) {
+            setTrialRemaining(0)
+            setStatusMsg('Bạn đã dùng hết 3 lượt dùng thử miễn phí. Đã chuyển sang AI mini.')
+          } else {
+            // Network error or 503 (e.g. running local Vite dev server without Vercel serverless functions)
+            setStatusMsg('Không kết nối được serverless function (Dùng local Vite). Đã trả lời bằng AI mini.')
+          }
+        } catch {
+          setStatusMsg('Lỗi mạng khi gọi dùng thử Gemini. Đã trả lời bằng AI mini.')
+        } finally {
+          setBusy(false)
+        }
+      }
+
+      if (!trialSuccess) {
+        appendChat({
+          id: `msg-${Date.now()}-a`,
+          role: 'assistant',
+          content: miniReply.summary,
+          options: miniReply.options,
+          receipts: receipts.length > 0 ? receipts : undefined,
+          mode: 'mini',
+          createdAt: new Date().toISOString(),
+        })
+        if (!statusMsg || statusMsg.startsWith('Đã trả lời')) {
+          setStatusMsg(
+            !key && (aiMode === 'gemini' || aiMode === 'auto')
+              ? 'Chưa có Gemini API key — đã trả lời bằng AI mini.'
+              : 'AI mini đã phản hồi theo thể loại & ngữ cảnh chương.',
+          )
+        }
+      }
       return
     }
 
