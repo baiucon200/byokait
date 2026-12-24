@@ -13,6 +13,8 @@ interface TreeSidebarProps {
   onToggleVolumeCollapse?: (volumeId: string) => void
   onResumeLastPoint?: () => void
   onGenreChange: (genre: GenreKey) => void
+  onApplySuggestedGenre?: (genre: GenreKey) => void
+  onDismissSuggestedGenre?: () => void
   onSelectTab: (tab: 'structure' | 'notes') => void
   onSelectChapter: (chapterId: string) => void
   onAddVolume: () => void
@@ -38,6 +40,8 @@ export function TreeSidebar({
   onToggleVolumeCollapse,
   onResumeLastPoint,
   onGenreChange,
+  onApplySuggestedGenre,
+  onDismissSuggestedGenre,
   onSelectTab,
   onSelectChapter,
   onAddVolume,
@@ -68,6 +72,71 @@ export function TreeSidebar({
           <option key={g.key} value={g.key}>{g.label}</option>
         ))}
       </select>
+
+      {project.suggestedGenre && (
+        <div style={{
+          marginTop: '6px',
+          padding: '6px 8px',
+          background: 'rgba(79, 70, 229, 0.15)',
+          border: '1px solid rgba(79, 70, 229, 0.3)',
+          borderRadius: '4px',
+          fontSize: '11px',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: '4px'
+        }}>
+          <div style={{ color: 'var(--accent-color, #818cf8)', fontWeight: 500 }}>
+            Gợi ý đổi thể loại: {GENRE_PRESETS[project.suggestedGenre.key]?.label || project.suggestedGenre.key} ({project.suggestedGenre.reason})
+          </div>
+          <div style={{ display: 'flex', gap: '6px' }}>
+            <button
+              type="button"
+              onClick={() => {
+                if (onApplySuggestedGenre) {
+                  onApplySuggestedGenre(project.suggestedGenre!.key)
+                } else {
+                  onGenreChange(project.suggestedGenre!.key)
+                }
+              }}
+              style={{
+                flex: 1,
+                padding: '3px 6px',
+                background: 'var(--accent-color, #4f46e5)',
+                color: '#fff',
+                border: 'none',
+                borderRadius: '3px',
+                cursor: 'pointer',
+                fontSize: '10px',
+                fontWeight: 600
+              }}
+            >
+              Áp dụng
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                if (onDismissSuggestedGenre) {
+                  onDismissSuggestedGenre()
+                } else {
+                  onGenreChange(project.genre)
+                }
+              }}
+              style={{
+                flex: 1,
+                padding: '3px 6px',
+                background: 'rgba(255,255,255,0.1)',
+                color: 'inherit',
+                border: 'none',
+                borderRadius: '3px',
+                cursor: 'pointer',
+                fontSize: '10px'
+              }}
+            >
+              Giữ nguyên
+            </button>
+          </div>
+        </div>
+      )}
 
       <div className="left-tabs" style={{ display: 'flex', gap: '6px', margin: '8px 0' }}>
         <button

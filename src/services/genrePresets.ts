@@ -9,6 +9,43 @@ export interface GenrePreset {
   hint: string
   sampleOutline: (title: string) => VolumeNode[]
 }
+export function detectGenreFromText(text: string): { genre: GenreKey; confidence: number; reason: string } {
+  const lower = text.toLowerCase()
+  const keywords: Record<GenreKey, string[]> = {
+    tu_tien: ['tu tiên', 'cảnh giới', 'đan dược', 'linh khí', 'phàm trần', 'độ kiếp', 'kiếm tu', 'phi thăng', 'thần thức', 'tông môn'],
+    hanh_dong: ['sinh tồn', 'súng', 'bắn', 'zombie', 'truy sát', 'chạy trốn', 'vũ khí', 'bom', 'đặc nhiệm', 'hiểm họa'],
+    tinh_cam: ['tình yêu', 'hẹn hò', 'rung động', 'nắm tay', 'crush', 'thanh xuân', 'tình cảm', 'đô thị', 'nhung nhớ', 'hôn'],
+    truyen_ngan: ['truyện ngắn', 'hoài niệm', 'buổi chiều', 'góc phố', 'kỷ niệm', 'thoáng nghĩ', 'cô độc', 'lặng lẽ', 'tâm sự'],
+    kich_ban_drama: ['kịch bản', 'drama', 'ngoại -', 'nội -', 'cảnh', 'quay', 'đạo diễn', 'diễn viên', 'quay phim', 'phòng họp'],
+  }
+
+  let bestGenre: GenreKey = 'kich_ban_drama'
+  let bestScore = 0
+  let matchedKeyword = ''
+
+  for (const [key, words] of Object.entries(keywords) as Array<[GenreKey, string[]]>) {
+    let score = 0
+    for (const w of words) {
+      if (lower.includes(w)) {
+        score += 1
+        if (!matchedKeyword) matchedKeyword = w
+      }
+    }
+    if (score > bestScore) {
+      bestScore = score
+      bestGenre = key
+    }
+  }
+
+  const confidence = Math.min(1.0, bestScore * 0.25)
+  const reason = bestScore > 0
+    ? `Phát hiện từ khóa đặc trưng ("${matchedKeyword}")`
+    : 'Không đủ từ khóa rõ ràng, mặc định kịch bản drama'
+
+  return { genre: bestGenre, confidence, reason }
+}
+
+
 
 export interface MiniChatReply {
   summary: string

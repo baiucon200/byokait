@@ -42,6 +42,8 @@ export interface StoryProject {
   id: string
   title: string
   genre: GenreKey
+  genreLocked?: boolean
+  suggestedGenre?: { key: GenreKey; reason: string }
   premise: string
   styleAnchor: string
   characterAnchor: string

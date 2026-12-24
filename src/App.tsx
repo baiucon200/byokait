@@ -16,6 +16,7 @@ import {
   buildMiniChatReply,
   GENRE_PRESETS,
   isBasicMiniQuestion,
+  detectGenreFromText,
 } from './services/genrePresets'
 import {
   draftChapterWithGemini,
@@ -159,6 +160,22 @@ export function App() {
           ? { ...updater(p), updatedAt: new Date().toISOString() }
           : p,
       ),
+    )
+  }
+  function syncGenreSuggestion(projectId: string, text: string) {
+    setProjects((prev) =>
+      prev.map((p) => {
+        if (p.id !== projectId) return p
+        if (p.genreLocked) return p
+        const detected = detectGenreFromText(text)
+        if (detected.genre !== p.genre && detected.confidence >= 0.6) {
+          return {
+            ...p,
+            suggestedGenre: { key: detected.genre, reason: detected.reason },
+          }
+        }
+        return p
+      }),
     )
   }
   function handleUpdateCharacterSuggestion(suggestionId: string, status: 'applied' | 'dismissed') {
@@ -362,6 +379,7 @@ function buildProjectStatusReply(project: StoryProject, activeChapterTitle?: str
       mode: aiMode,
       createdAt: new Date().toISOString(),
     })
+    syncGenreSuggestion(activeProject.id, finalContent)
     if (STATUS_QUERY_RE.test(q)) {
       setChoices([])
       appendChat({
@@ -545,6 +563,7 @@ function buildProjectStatusReply(project: StoryProject, activeChapterTitle?: str
       mode: 'gemini',
       createdAt: new Date().toISOString(),
     })
+    syncGenreSuggestion(activeProject.id, res.text)
     setStatusMsg('Đã nhận bản nháp từ Gemini (bấm "+ Chèn vào chương" nếu ưng ý).')
   }
   async function handleExecutePlan() {
@@ -881,6 +900,7 @@ function buildProjectStatusReply(project: StoryProject, activeChapterTitle?: str
         ),
       })),
     }))
+    syncGenreSuggestion(activeProject.id, content)
   }
 
   async function handleAutoOutline() {
@@ -1034,7 +1054,9 @@ function buildProjectStatusReply(project: StoryProject, activeChapterTitle?: str
             collapsedVolumeIds={activeProject.collapsedVolumeIds || []}
             onToggleVolumeCollapse={handleToggleVolumeCollapse}
             onResumeLastPoint={handleResumeLastPoint}
-            onGenreChange={(genre) => updateProject((p) => ({ ...p, genre }))}
+            onGenreChange={(genre) => updateProject((p) => ({ ...p, genre, genreLocked: true, suggestedGenre: undefined }))}
+            onApplySuggestedGenre={(genre) => updateProject((p) => ({ ...p, genre, suggestedGenre: undefined }))}
+            onDismissSuggestedGenre={() => updateProject((p) => ({ ...p, genreLocked: true, suggestedGenre: undefined }))}
             onSelectTab={setLeftTab}
             onSelectChapter={(chId) => {
               setActiveChapterId(chId)
