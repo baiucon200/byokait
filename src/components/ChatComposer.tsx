@@ -230,7 +230,7 @@ export function ChatComposer({
           }
         >
           <option value="auto">Tự động</option>
-          <option value="mini">AI mini</option>
+          <option value="mini">Alpha</option>
           <option value="gemini">Gemini</option>
         </select>
 

@@ -384,7 +384,7 @@ function buildProjectStatusReply(project: StoryProject, activeChapterTitle?: str
           '[Hướng dẫn tính năng BYOKAIT]',
           'BYOKAIT hỗ trợ các chức năng chính:',
           '1. Soạn thảo và chỉnh sửa chương/cảnh truyện chữ hoặc kịch bản drama.',
-          '2. Phản biện, đẩy cao trào, rút gọn nhịp độ bằng AI mini hoặc BYOK Gemini.',
+          '2. Phản biện, đẩy cao trào, rút gọn nhịp độ bằng Alpha hoặc BYOK Gemini.',
           '3. Lưu gu lựa chọn cá nhân hóa qua hệ thống Gamma.',
           '4. Trích xuất gợi ý nhân vật từ nội dung tác phẩm.',
           '5. Quản lý cấu trúc tác phẩm theo Quyển/Hồi/Chương/Cảnh và xuất file (Storyboard .md, JSON backup).',
@@ -477,13 +477,13 @@ function buildProjectStatusReply(project: StoryProject, activeChapterTitle?: str
             trialSuccess = true
           } else if (trialRes.status === 429) {
             setTrialRemaining(0)
-            setStatusMsg(`Bạn đã dùng hết ${MAX_TRIAL_USES} lượt dùng thử miễn phí. Đã chuyển sang AI mini.`)
+            setStatusMsg(`Bạn đã dùng hết ${MAX_TRIAL_USES} lượt dùng thử miễn phí. Đã chuyển sang Alpha.`)
           } else {
             // Network error or 503 (e.g. running local Vite dev server without Vercel serverless functions)
-            setStatusMsg('Không kết nối được serverless function (Dùng local Vite). Đã trả lời bằng AI mini.')
+            setStatusMsg('Không kết nối được serverless function (Dùng local Vite). Đã trả lời bằng Alpha.')
           }
         } catch {
-          setStatusMsg('Lỗi mạng khi gọi dùng thử Gemini. Đã trả lời bằng AI mini.')
+          setStatusMsg('Lỗi mạng khi gọi dùng thử Gemini. Đã trả lời bằng Alpha.')
         } finally {
           setBusy(false)
         }
@@ -503,9 +503,9 @@ function buildProjectStatusReply(project: StoryProject, activeChapterTitle?: str
           setStatusMsg(
             !key && (aiMode === 'gemini' || aiMode === 'auto')
               ? isBasic
-                ? 'Câu hỏi cơ bản / thời gian không tốn lượt API. Đã trả lời bằng AI mini.'
-                : `Đã dùng AI nội bộ (AI mini) do chưa cấu hình BYOK API key (hoặc hết ${MAX_TRIAL_USES} lượt thử).`
-              : 'Đã trả lời bằng AI mini.',
+                ? 'Câu hỏi cơ bản / thời gian không tốn lượt API. Đã trả lời bằng Alpha.'
+                : `Đã dùng AI nội bộ (Alpha) do chưa cấu hình BYOK API key (hoặc hết ${MAX_TRIAL_USES} lượt thử).`
+              : 'Đã trả lời bằng Alpha.',
           )
         }
       }
@@ -584,7 +584,7 @@ function buildProjectStatusReply(project: StoryProject, activeChapterTitle?: str
         })
         textContent = res.ok ? res.text : `[Gemini lỗi: ${res.error}]`
       } else {
-        textContent = `[AI mini bản nháp cho ${ch.title}]`
+        textContent = `[Alpha bản nháp cho ${ch.title}]`
       }
 
       updateProject((p) => ({

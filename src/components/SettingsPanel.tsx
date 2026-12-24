@@ -43,7 +43,7 @@ export function SettingsPanel({
 
   function handleSaveKey() {
     setGeminiApiKey(apiKey)
-    setStatus(apiKey.trim() ? 'Đã lưu Gemini API key (BYOK).' : 'Đã xóa key, về AI mini.')
+    setStatus(apiKey.trim() ? 'Đã lưu Gemini API key (BYOK).' : 'Đã xóa key, về Alpha.')
   }
 
   function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
@@ -78,7 +78,7 @@ export function SettingsPanel({
         <div className="settings-group">
           <div className="group-title">AI & Kết nối</div>
           <div className="muted">
-            Chế độ hiện tại: <strong>{hasKey ? 'Gemini API (BYOK)' : 'AI mini (local)'}</strong>
+            Chế độ hiện tại: <strong>{hasKey ? 'Gemini API (BYOK)' : 'Alpha (local)'}</strong>
           </div>
           <div className="row">
             <input

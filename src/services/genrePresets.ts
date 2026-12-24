@@ -203,7 +203,7 @@ export function buildMiniChatReply(params: {
   if (isDateTimeQuery) {
     const nowStr = new Date().toLocaleString('vi-VN')
     const summary = [
-      `[AI mini · ${preset.label}]`,
+      `[${preset.label}]`,
       `Bây giờ là: ${nowStr}.`,
       `(Câu hỏi thời gian/ngày tháng không tốn lượt API).`,
     ].join('\n')
@@ -212,19 +212,19 @@ export function buildMiniChatReply(params: {
 
   if (isAppFeatureQuery) {
     const summary = [
-      `[AI mini · ${preset.label}]`,
+      `[${preset.label}]`,
       'BYOKAIT hỗ trợ các chức năng chính:',
       '• Soạn thảo và chỉnh sửa chương/cảnh.',
       '• Phản biện, đẩy cao trào hoặc rút gọn nhịp.',
       '• Lưu gu lựa chọn Gamma & trích gợi ý nhân vật.',
-      '• Chạy AI mini hoặc BYOK Gemini.',
+      '• Chạy Alpha (luật offline) hoặc BYOK Gemini.',
     ].join('\n')
     return { summary, draftSnippet: '', options: [] }
   }
 
   if (isGreetingOrShort) {
     const summary = [
-      `[AI mini · ${preset.label}]`,
+      `[${preset.label}]`,
       `Chào bạn! Bạn có thể đặt câu hỏi để AI gợi ý mở đầu cảnh, bấm chip Phản biện/Đẩy cao trào, hoặc hỏi số chương/từ hiện tại của dự án "${project.title}".`,
     ].join('\n')
     return { summary, draftSnippet: '', options: [] }
@@ -280,7 +280,7 @@ export function buildMiniChatReply(params: {
     : `${contextPart}Mở ${chapterTitle} theo hướng "${cleanQ}": đặt nhân vật vào thế bị ép chọn ngay trong 3 câu đầu.`
 
   const summary = [
-    `[AI mini · ${preset.label}]`,
+    `[${preset.label}]`,
     `Gợi ý mở đầu: ${draftSnippet}`,
     'Chọn 1 hướng bên dưới để chèn & ghi nhận xét:',
   ].join('\n')
