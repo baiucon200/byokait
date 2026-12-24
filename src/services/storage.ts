@@ -121,19 +121,15 @@ export function loadProjects(): StoryProject[] {
   try {
     const raw = localStorage.getItem(PROJECTS_KEY)
     if (!raw) {
-      const seed = [createSeedProject()]
-      saveProjects(seed)
-      return seed
+      return []
     }
     const parsed = JSON.parse(raw)
     if (!Array.isArray(parsed) || parsed.length === 0) {
-      const seed = [createSeedProject()]
-      saveProjects(seed)
-      return seed
+      return []
     }
     return parsed.map((p: StoryProject) => normalizeProject(p))
   } catch {
-    return [createSeedProject()]
+    return []
   }
 }
 
