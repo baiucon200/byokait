@@ -12,11 +12,11 @@ export interface GenrePreset {
 export function detectGenreFromText(text: string): { genre: GenreKey; confidence: number; reason: string } {
   const lower = text.toLowerCase()
   const keywords: Record<GenreKey, string[]> = {
-    tu_tien: ['tu tiên', 'cảnh giới', 'đan dược', 'linh khí', 'phàm trần', 'độ kiếp', 'kiếm tu', 'phi thăng', 'thần thức', 'tông môn'],
+    tu_tien: ['tu tiên', 'cảnh giới', 'đan dược', 'linh khí', 'phàm trần', 'độ kiếp', 'kiếm tu', 'phi thăng', 'thần thức', 'tông môn', 'dị giới', 'xuyên không', 'tu hành', 'kiếm khí'],
     hanh_dong: ['sinh tồn', 'súng', 'bắn', 'zombie', 'truy sát', 'chạy trốn', 'vũ khí', 'bom', 'đặc nhiệm', 'hiểm họa'],
-    tinh_cam: ['tình yêu', 'hẹn hò', 'rung động', 'nắm tay', 'crush', 'thanh xuân', 'tình cảm', 'đô thị', 'nhung nhớ', 'hôn'],
+    tinh_cam: ['tình yêu', 'hẹn hò', 'rung động', 'nắm tay', 'crush', 'thanh xuân', 'tình cảm', 'đô thị', 'nhung nhớ', 'hôn', 'hôn nhân', 'tổng tài'],
     truyen_ngan: ['truyện ngắn', 'hoài niệm', 'buổi chiều', 'góc phố', 'kỷ niệm', 'thoáng nghĩ', 'cô độc', 'lặng lẽ', 'tâm sự'],
-    kich_ban_drama: ['kịch bản', 'drama', 'ngoại -', 'nội -', 'cảnh', 'quay', 'đạo diễn', 'diễn viên', 'quay phim', 'phòng họp'],
+    kich_ban_drama: ['kịch bản', 'drama', 'ngoại -', 'nội -', 'cảnh', 'quay', 'đạo diễn', 'diễn viên', 'quay phim', 'phòng họp', 'điều tra'],
   }
 
   let bestGenre: GenreKey = 'kich_ban_drama'
@@ -37,7 +37,7 @@ export function detectGenreFromText(text: string): { genre: GenreKey; confidence
     }
   }
 
-  const confidence = Math.min(1.0, bestScore * 0.25)
+  const confidence = bestScore === 0 ? 0 : bestScore === 1 ? 0.65 : Math.min(1.0, 0.65 + (bestScore - 1) * 0.15)
   const reason = bestScore > 0
     ? `Phát hiện từ khóa đặc trưng ("${matchedKeyword}")`
     : 'Không đủ từ khóa rõ ràng, mặc định kịch bản drama'

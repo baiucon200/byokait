@@ -379,7 +379,7 @@ function buildProjectStatusReply(project: StoryProject, activeChapterTitle?: str
       mode: aiMode,
       createdAt: new Date().toISOString(),
     })
-    syncGenreSuggestion(activeProject.id, finalContent)
+    syncGenreSuggestion(activeProject.id, `${activeProject.premise || ''} ${finalContent}`)
     if (STATUS_QUERY_RE.test(q)) {
       setChoices([])
       appendChat({
@@ -563,7 +563,7 @@ function buildProjectStatusReply(project: StoryProject, activeChapterTitle?: str
       mode: 'gemini',
       createdAt: new Date().toISOString(),
     })
-    syncGenreSuggestion(activeProject.id, res.text)
+    syncGenreSuggestion(activeProject.id, `${activeProject.premise || ''} ${res.text}`)
     setStatusMsg('Đã nhận bản nháp từ Gemini (bấm "+ Chèn vào chương" nếu ưng ý).')
   }
   async function handleExecutePlan() {
@@ -900,7 +900,7 @@ function buildProjectStatusReply(project: StoryProject, activeChapterTitle?: str
         ),
       })),
     }))
-    syncGenreSuggestion(activeProject.id, content)
+    syncGenreSuggestion(activeProject.id, `${activeProject.premise || ''} ${content}`)
   }
 
   async function handleAutoOutline() {
