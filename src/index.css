@@ -251,6 +251,7 @@ hr { border: 0; border-top: 1px solid #252b38; width: 100%; margin: 0; }
 .pill-mode { background: transparent; border: 0; color: #b7c0d4; font-size: 13px; padding: 4px 6px; outline: none; }
 .pill-send-btn { width: 34px; height: 34px; border-radius: 50%; border: 0; background: #3b5ccc; color: #fff; font-size: 16px; font-weight: 700; display: grid; place-items: center; padding: 0; }
 .pill-send-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+.genre-badge { background: #252b3b; color: #7f9cf5; font-size: 12px; font-weight: 600; padding: 3px 8px; border-radius: 6px; border: 1px solid #323b52; }
 .option-list { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
 .option-chip { display: flex; justify-content: space-between; align-items: center; gap: 8px; text-align: left; font-size: 12px; background: #141923; border-color: #2d364b; }
 .option-chip.selected { background: #1d3129; border-color: #3ca374; color: #d8f7e8; }

@@ -72,7 +72,7 @@ export function ChatComposer({
               messages.map((m) => (
                 <div key={m.id} className={`chat-msg ${m.role}`}>
                   <div className="chat-meta">
-                    <span>{m.role === 'user' ? 'Bạn' : `AI (${m.mode})`}</span>
+                    <span>{m.role === 'user' ? 'Bạn' : m.mode === 'mini' ? 'Alpha' : `AI (${m.mode})`}</span>
                     {m.role === 'assistant' && (
                       <button
                         type="button"
