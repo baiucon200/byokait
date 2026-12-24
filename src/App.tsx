@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { ChatComposer } from './components/ChatComposer'
 import { SettingsPanel } from './components/SettingsPanel'
 import { TopHeader } from './components/TopHeader'
@@ -7,16 +7,13 @@ import { TreeSidebar } from './components/TreeSidebar'
 import { ReviewPlanPanel } from './components/ReviewPlanPanel'
 import { ImportPreviewModal } from './components/ImportPreviewModal'
 import {
-  alphaBuildResumePoint,
   betaExtractCharacterSuggestions,
-  gammaEvaluateAutoWriteReadiness,
   sanitizeIdeaInput,
 } from './services/miniRouter'
 import {
   buildMiniChatReply,
   GENRE_PRESETS,
   isBasicMiniQuestion,
-  detectGenreFromText,
 } from './services/genrePresets'
 import {
   draftChapterWithGemini,
@@ -25,14 +22,12 @@ import {
   type AiTaskMode,
 } from './services/geminiClient'
 import {
-  loadPrefs,
-  loadProjects,
-  resetAllLocalData,
   savePrefs,
 } from './services/storage'
 
 import type { ChatMessage, ChoiceAuditEntry, StoryProject } from './types'
 import { useStoryExportImport } from './hooks/useStoryExportImport'
+import { useStoryWorkspace } from './hooks/useStoryWorkspace'
 import './index.css'
 
 type FlowStateResult = {
@@ -63,27 +58,36 @@ function loadFlowState(): FlowStateResult {
 }
 
 export function App() {
-  const [projects, setProjects] = useState<StoryProject[]>(() => loadProjects())
-  const [prefs, setPrefs] = useState(() => loadPrefs())
-  const [activeProjectId, setActiveProjectId] = useState<string>(
-    () => prefs.activeProjectId || projects[0]?.id || '',
-  )
-  const [activeChapterId, setActiveChapterId] = useState<string>(() => {
-    const first = projects[0]?.volumes[0]?.chapters[0]
-    return first?.id || ''
-  })
+  const [statusMsg, setStatusMsg] = useState('')
+  const {
+    projects,
+    setProjects,
+    prefs,
+    setPrefs,
+    setActiveProjectId,
+    activeChapterId,
+    setActiveChapterId,
+    leftTab,
+    setLeftTab,
+    activeProject,
+    gammaReadiness,
+    activeChapter,
+    wordCount,
+    handleSyncResumePoint,
+    syncGenreSuggestion,
+    handleResetAll,
+  } = useStoryWorkspace({ setStatusMsg })
+
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [promptInput, setPromptInput] = useState('')
   const [aiMode, setAiMode] = useState<'auto' | 'mini' | 'gemini'>('auto')
   const [choices, setChoices] = useState<string[]>([])
-  const [leftTab, setLeftTab] = useState<'structure' | 'notes'>('structure')
   const initialFlow = loadFlowState()
   const [historyOpen, setHistoryOpen] = useState(initialFlow.historyOpen)
   const [flowPhase, setFlowPhase] = useState<'idle' | 'review' | 'executing'>(initialFlow.flowPhase)
   const [pendingPlan, setPendingPlan] = useState<{ title: string; volumeTitle: string; chapterTitles: string[] } | null>(initialFlow.pendingPlan)
   const [streamingChapterId, setStreamingChapterId] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
-  const [statusMsg, setStatusMsg] = useState('')
 
   const MAX_TRIAL_USES = 5
 
@@ -104,25 +108,6 @@ export function App() {
     } catch {}
   }, [trialRemaining])
 
-  const activeProject = useMemo(
-    () => projects.find((p) => p.id === activeProjectId) || projects[0],
-    [projects, activeProjectId],
-  )
-
-  const gammaReadiness = useMemo(
-    () => (activeProject ? gammaEvaluateAutoWriteReadiness(activeProject) : null),
-    [activeProject],
-  )
-
-  const activeChapter = useMemo(() => {
-    if (!activeProject) return undefined
-    for (const v of activeProject.volumes) {
-      const found = v.chapters.find((c) => c.id === activeChapterId)
-      if (found) return found
-    }
-    return activeProject.volumes[0]?.chapters[0]
-  }, [activeProject, activeChapterId])
-
   const {
     importPreview,
     setImportPreview,
@@ -141,11 +126,6 @@ export function App() {
     setActiveChapterId,
     setStatusMsg,
   })
-
-  const activeVolume = useMemo(() => {
-    if (!activeProject || !activeChapter) return undefined
-    return activeProject.volumes.find((v) => v.chapters.some((c) => c.id === activeChapter.id))
-  }, [activeProject, activeChapter])
 
   useEffect(() => {
     try {
@@ -174,22 +154,7 @@ export function App() {
       ),
     )
   }
-  function syncGenreSuggestion(projectId: string, text: string) {
-    setProjects((prev) =>
-      prev.map((p) => {
-        if (p.id !== projectId) return p
-        if (p.genreLocked) return p
-        const detected = detectGenreFromText(text)
-        if (detected.genre !== p.genre && detected.confidence >= 0.6) {
-          return {
-            ...p,
-            suggestedGenre: { key: detected.genre, reason: detected.reason },
-          }
-        }
-        return p
-      }),
-    )
-  }
+
   function handleUpdateCharacterSuggestion(suggestionId: string, status: 'applied' | 'dismissed') {
     if (!activeProject) return
     const suggestions = activeProject.characterSuggestions || []
@@ -234,23 +199,7 @@ export function App() {
     }))
   }
 
-  function handleSyncResumePoint(
-    cursorOffset = 0,
-    overrideVolumeId?: string,
-    overrideChapterId?: string,
-  ) {
-    if (!activeProject) return
-    const resumePoint = alphaBuildResumePoint(
-      activeProject,
-      overrideVolumeId ?? activeVolume?.id,
-      overrideChapterId ?? activeChapter?.id,
-      cursorOffset,
-    )
-    updateProject((p) => ({
-      ...p,
-      resumePoint,
-    }))
-  }
+
 
   function handleToggleVolumeCollapse(volumeId: string) {
     if (!activeProject) return
@@ -910,16 +859,7 @@ function buildProjectStatusReply(project: StoryProject, activeChapterTitle?: str
 
 
 
-  function handleResetAll() {
-    const seed = resetAllLocalData()
-    setProjects(seed)
-    setActiveProjectId(seed[0].id)
-    setActiveChapterId(seed[0].volumes[0]?.chapters[0]?.id || '')
-  }
 
-  const wordCount = (activeChapter?.content || '').trim()
-    ? (activeChapter?.content || '').trim().split(/\s+/).length
-    : 0
 
   return (
     <div className="studio-shell">
